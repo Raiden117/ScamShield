@@ -1,178 +1,398 @@
 # ScamShieldAI
 
-A mobile app that detects scam messages, phishing links, and suspicious content using AI — built for iOS, Android, and web.
+**ScamShieldAI** is a cross-platform mobile and web application (iOS, Android, and Web) for real-time detection and forensic inspection of scam messages, phishing URLs, and fraudulent screenshots. Built with **Expo SDK 57**, **React Native 0.86**, and **TypeScript (strict mode)**, it combines **multimodal Vision-LLM optical character recognition (OCR)**, **LLM-based semantic and heuristic threat classification**, and an **independent, modular live threat intelligence engine** in a zero-backend, client-side architecture.
 
 ---
 
-## What does it do?
+## Table of Contents
 
-ScamShieldAI lets you paste or photograph any suspicious message — an SMS, WhatsApp message, email, URL, or phone number — and the app tells you how dangerous it is, why, and backs it up with real-world threat database lookups.
+1. [Research Motivation & Design Principles](#research-motivation--design-principles)
+2. [System Architecture](#system-architecture)
+3. [Detection & Intelligence Pipeline](#detection--intelligence-pipeline)
+   - [3.1 Multimodal Input & 3-Tier OCR Cascade](#31-multimodal-input--3-tier-ocr-cascade)
+   - [3.2 Neural Semantic & Heuristic Classifier](#32-neural-semantic--heuristic-classifier)
+   - [3.3 Deterministic Entity Extraction](#33-deterministic-entity-extraction)
+   - [3.4 Modular Threat Intelligence Orchestrator](#34-modular-threat-intelligence-orchestrator)
+   - [3.5 Evidence Deduplication & Explainable Multi-Signal Ranking](#35-evidence-deduplication--explainable-multi-signal-ranking)
+4. [Threat Intelligence Providers](#threat-intelligence-providers)
+5. [Local Audit Ledger & Persistence](#local-audit-ledger--persistence)
+6. [Cross-Platform UI & Design System](#cross-platform-ui--design-system)
+7. [Repository Structure](#repository-structure)
+8. [Technology Stack & Build Configuration](#technology-stack--build-configuration)
+9. [Installation, Configuration & Usage](#installation-configuration--usage)
+10. [Verification & Testing](#verification--testing)
+11. [Known Limitations, Threat Model & Future Work](#known-limitations-threat-model--future-work)
+12. [License](#license)
 
 ---
 
-## How to run it
+## Research Motivation & Design Principles
+
+Modern social-engineering attacks frequently span SMS (smishing), messaging apps, email, and screenshots containing embedded malicious URLs. Relying solely on static blocklists misses novel or obfuscated campaigns, whereas relying solely on large language models (LLMs) risks hallucinated domain reputation claims or unverified verdicts.
+
+ScamShieldAI addresses this through four core engineering principles:
+
+1. **Decoupled Dual-Path Verification**: Neural semantic analysis (Track A) and deterministic threat-feed lookups (Track B) execute independently. The LLM cannot read or be biased by threat-feed results, and threat-feed adapters do not rely on the LLM's verdict—producing two distinct, auditable lines of evidence.
+2. **Fail-Closed Epistemic Honesty**: Intelligence providers never throw unhandled exceptions and never equate an unreachable, timed-out, or unconfigured source with a "safe" verdict. Every lookup resolves to an explicit status (`matched`, `no_match`, `not_performed`, `unavailable`, or `error`), and every evidence record includes confidence justification and explicit limitations.
+3. **Human-in-the-Loop OCR Transparency**: When analyzing screenshots or camera captures, the raw text extracted by the Vision-LLM cascade is persisted in the UI (`EXTRACTED OCR PAYLOAD`) so users can verify extraction fidelity alongside the risk verdict.
+4. **Zero-Backend Client Execution**: All inference requests, threat-intelligence lookups, and audit history storage occur directly from the client device with no proprietary intermediary server.
+
+---
+
+## System Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        Client Application (Expo / RN)                       │
+│                                                                             │
+│  Input Modalities:                                                          │
+│   ├─ Raw Text / URLs / SMS / Email (TextInput + 4 Quick Test Presets)       │
+│   └─ Image Capture / Gallery Upload (expo-image-picker, quality=0.85, b64)  │
+└───────────────────────────────┬─────────────────────────────────────────────┘
+                                │
+                                ▼
+              ┌───────────────────────────────────┐
+              │   Image attached & not yet OCR'd? │
+              └──────────┬─────────────┬──────────┘
+                    Yes  │             │ No
+                         ▼             │
+┌──────────────────────────────────┐   │
+│  Track A1: 3-Tier OCR Cascade    │   │
+│  (src/services/ocr.ts)           │   │
+│  1. google/gemma-4-27b-it:free   │   │
+│  2. google/gemma-4-31b-it:free   │   │
+│  3. google/gemini-2.5-flash-lite │   │
+└────────────────┬─────────────────┘   │
+                 │ Raw extracted text  │
+                 └──────────┬──────────┘
+                            ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  Track A2: Neural Threat Classifier (src/app/index.tsx)                     │
+│  Model: meta-llama/llama-3.1-8b-instruct via OpenRouter (JSON object mode)  │
+│  Output: { score: 0–99, level, color, insights: [{ title, desc, type }] }   │
+└───────────────┬─────────────────────────────────────┬───────────────────────┘
+                │                                     │
+                ▼                                     ▼
+┌───────────────────────────────┐   ┌─────────────────────────────────────────┐
+│ Local Audit Ledger            │   │ Track B: Live Threat Intelligence       │
+│ (src/hooks/use-history.ts)    │   │ (src/services/intelligence/index.ts)    │
+│ AsyncStorage @scamshield_     │   │ 1. extractEntities(text) (regex parser) │
+│ history (on-device only)      │   │ 2. Concurrent provider × URL queries:   │
+└───────────────────────────────┘   │    ├─ OpenPhish (GitHub mirror, 12h TTL)│
+                                    │    └─ Google Safe Browsing v4 (optional)│
+                                    │ 3. Deduplicate + Rank Evidence (0–100)  │
+                                    └─────────────────────────────────────────┘
+```
+
+### Client Finite State Machine (`AnalyzerScreen`)
+
+The analyzer screen (`src/app/index.tsx`) enforces an explicit five-state lifecycle:
+
+| State | Description | UI / Button Label |
+|---|---|---|
+| `idle` | Ready for text input, preset selection, or image attachment | `Run Threat Analysis` |
+| `extracting-ocr` | Vision-LLM cascade extracting text from base64 image | `Extracting Image Payload…` |
+| `analyzing` | Submitting payload to Llama 3.1 8B via OpenRouter | `Correlating Threat Vectors…` |
+| `done` | Verdict rendered, history saved, intelligence panel populated/loading | `Run Threat Analysis` / `Start New Inspection` |
+| `error` | Permission denial, missing key, OCR failure, parse anomaly, or network error | Inline `StatusBanner` (`type="error"`) |
+
+---
+
+## Detection & Intelligence Pipeline
+
+### 3.1 Multimodal Input & 3-Tier OCR Cascade
+
+Implemented in `src/services/ocr.ts` and triggered from `src/app/index.tsx`:
+
+- **Media Acquisition**: Uses `expo-image-picker` (`launchCameraAsync` and `launchImageLibraryAsync`) with explicit runtime permission checks (`requestCameraPermissionsAsync` / `requestMediaLibraryPermissionsAsync`), `mediaTypes: ['images']`, `quality: 0.85`, and `base64: true`.
+- **Payload Encoding**: Images are transmitted inline as data URIs (`data:${mimeType};base64,${base64}`), defaulting `mimeType` to `image/jpeg` when omitted by the platform picker.
+- **Sequential Model Fallback Chain**: Each vision model is queried via `POST https://openrouter.ai/api/v1/chat/completions` with `max_tokens: 400`. If a model returns an HTTP error, API error payload, or throws a network exception, the service automatically advances to the next tier:
+  1. `google/gemma-4-27b-it:free` — Primary free vision-language model
+  2. `google/gemma-4-31b-it:free` — Secondary free vision-language fallback
+  3. `google/gemini-2.5-flash-lite` — Paid low-cost fallback
+- **Prompt & Sentinel Handling**: The system prompt instructs the model to extract all readable text verbatim without summarization or translation, returning `[NO_TEXT_FOUND]` when no readable text exists. Once extracted, the text is cached in component state (`extractedText`) so re-running analysis does not repeat the OCR call.
+
+### 3.2 Neural Semantic & Heuristic Classifier
+
+Implemented in `src/app/index.tsx` (`analyze()`):
+
+- **Inference Endpoint & Model**: Queries `https://openrouter.ai/api/v1/chat/completions` using `meta-llama/llama-3.1-8b-instruct` with `response_format: { type: 'json_object' }` to enforce machine-parseable JSON output.
+- **Structured Output Schema**:
+  ```ts
+  type AnalysisResult = {
+    score: number;       // 0–99 risk severity index
+    level: string;       // "Safe" | "Moderate Risk" | "High Risk"
+    color: 'safe' | 'warning' | 'danger';
+    insights: {
+      title: string;     // concise finding label
+      desc: string;      // explanatory reasoning
+      type: 'safe' | 'warning' | 'danger';
+    }[];
+  };
+  ```
+- **Prompt-Engineered Scoring Rubric**:
+  - **Safe (`0–25`, `color: "safe"`)**: Globally recognized legitimate domains submitted in isolation without suspicious context (e.g., `google.com`, `instagram.com`, `facebook.com`, `youtube.com`, `x.com`, `amazon.com`, `apple.com`, `microsoft.com`, `linkedin.com`, `whatsapp.com`, `netflix.com`, `spotify.com`, `github.com`), normal conversational messages, or OTP/verification messages free of pressure or credential solicitation. An isolated well-known domain is explicitly calibrated to score `5–15`.
+  - **Moderate Risk (`26–60`, `color: "warning"`)**: Mild urgency without explicit fraud, unfamiliar domains or URL shorteners (`bit.ly`, `tinyurl`) lacking additional red flags, or mildly unusual requests.
+  - **High Risk (`61–99`, `color: "danger"`)**: Demands for immediate action paired with credential, PII, or payment requests; impersonation of banks, government agencies, or known brands with suspicious links; typosquatted domains (`instagramm.com`, `g00gle.com`, `amaz0n.com`, `paypa1.com`); malformed URLs (missing `//`, spurious brand subdomains); advance-fee prize/lottery/fake-job scams; and coercion via account suspension or legal threats.
+  - **Protocol Nuance**: Plain `http://` (instead of `https://`) on a known brand is flagged as a genuine warning signal without automatically maxing the score in isolation.
+
+- **Built-in Benchmark Presets (`PRESET_SAMPLES`)**: Four pre-configured payloads allow rapid, reproducible testing directly from the UI:
+  1. **Bank SMS Phish**: Brand impersonation + urgency + lookalike URL (`https://wellsfargo-verify-alert.net/auth`)
+  2. **Package Tracking**: Parcel delivery fee lure + insecure HTTP link (`http://usps-redelivery-notice.com/track`)
+  3. **Legitimate Domain**: Baseline benign input (`https://google.com`)
+  4. **Crypto Giveaway**: Advance-fee crypto scam (`0.05 ETH` gas fee lure)
+
+### 3.3 Deterministic Entity Extraction
+
+Implemented in `src/services/entity-extractor.ts` (`extractEntities(text)`), conservatively extracting structured indicators with regex and `Set`-based insertion-order deduplication:
+
+| Entity Type | Extraction & Normalization Logic |
+|---|---|
+| `urls` | Matches `http://` and `https://` URLs via `URL_RE` (explicitly excludes `javascript:` and `data:` URIs). |
+| `domains` | Extracted from `urls` via `new URL(url).hostname.toLowerCase()` (with string-split fallback) combined with `BARE_DOMAIN_RE` (2–6 character TLDs, filtering out `@` email fragments). |
+| `phones` | Matches E.164-style patterns (`PHONE_RE`), strips non-digit characters, and retains numbers with 7–15 digits (`isPlausiblePhone`). |
+| `emails` | Matches standard email addresses (`EMAIL_RE`) and normalizes to lowercase. |
+| `originalText` | Trimmed raw input preserved verbatim. |
+
+> Note: Currently, `runIntelligence()` passes `entities.urls` to URL-based providers; `domains`, `phones`, and `emails` are already extracted and typed in `ExtractedEntities` to support future phone/domain/WHOIS adapters without changing the extractor interface.
+
+### 3.4 Modular Threat Intelligence Orchestrator
+
+Implemented in `src/services/intelligence/index.ts` and `src/services/intelligence/types.ts`:
+
+- **Concurrency**: Dispatches `provider.checkUrl(url)` concurrently across all `(activeProvider × extractedURL)` pairs via `Promise.all`.
+- **Skip Semantics**: When `entities.urls.length === 0`, each active provider records `status: 'not_performed'` with `"No URLs found in the submitted text."` without issuing any network call.
+- **Normalized Status Model (`ProviderStatus`)**:
+  - `matched` — One or more `EvidenceItem` records returned
+  - `no_match` — Provider queried successfully; URL not listed
+  - `not_performed` — No applicable URLs extracted (or provider skipped)
+  - `unavailable` — Timeout, HTTP error, CORS block, or network failure
+  - `error` — Unexpected parsing/runtime error (e.g., malformed JSON)
+
+### 3.5 Evidence Deduplication & Explainable Multi-Signal Ranking
+
+Implemented in `src/services/intelligence/index.ts`:
+
+1. **Deduplication (`deduplicateEvidence`)**: Evidence items sharing the tuple `(sourceName.toLowerCase(), matchedEntity.toLowerCase(), sourceUrl ?? '__no_url__')` are collapsed, retaining the item with the highest `confidence`.
+2. **Explainable Composite Ranking (`rankScore`, max 100 points)**:
+
+| Signal | Condition | Points |
+|---|---|---|
+| **Match Type** | `exact` | `+40` |
+| | `partial` (domain-level) | `+20` |
+| | `contextual` | `+5` |
+| **Verification** | `verified` | `+30` |
+| | `unverified` | `+10` |
+| | `unknown` | `+0` |
+| **Confidence** | `confidence ∈ [0, 1]` | `+ (confidence × 20)` |
+| **Recency** | `reportedAt` age `< 30` days | `+10` |
+| | `< 90` days | `+7` |
+| | `< 180` days | `+4` |
+| | `< 365` days | `+2` |
+
+Results are sorted in descending order of `rankScore` and rendered in `IntelligencePanel` (`src/components/intelligence-panel.tsx`) alongside provider status rows and an explicit advisory disclaimer that clean status does not guarantee safety against zero-day threats.
+
+---
+
+## Threat Intelligence Providers
+
+| Provider | File | Orchestrator Status | Auth Required | Web (CORS) Support | Timeout | Match Confidence |
+|---|---|---|---|---|---|---|
+| **OpenPhish** | `src/services/intelligence/providers/openphish.ts` | **Active** (always enabled) | None | Yes (GitHub mirror) | 12 s | `0.90` exact URL / `0.65` domain match |
+| **Google Safe Browsing v4** | `src/services/intelligence/providers/google-safe-browsing.ts` | **Active** (when key configured) | `EXPO_PUBLIC_GOOGLE_SAFE_BROWSING_KEY` | Yes | 10 s | `0.92` exact URL |
+| **PhishTank** | `src/services/intelligence/providers/phishtank.ts` | **Reference adapter** (not registered in `buildProviders()`) | Optional `app_key` | No (explicit `Platform.OS === 'web'` guard) | 10 s | `0.95` verified+valid / `0.50` pending / `0.10` false positive |
+
+### Provider Details
+
+- **OpenPhish (`OpenPhishProvider`)**:
+  - Fetches `https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt` (chosen over `openphish.com` directly because `raw.githubusercontent.com` provides permissive `Access-Control-Allow-Origin: *` headers for browser builds).
+  - Caches parsed `urls` and `hosts` sets in module memory for a **12-hour TTL** (`CACHE_TTL_MS = 12 * 60 * 60 * 1000`), avoiding redundant downloads across scans.
+  - Exact URL matches yield `matchType: 'exact'`, `verification: 'verified'`, `confidence: 0.90`; host-only matches yield `matchType: 'partial'`, `verification: 'unverified'`, `confidence: 0.65`.
+- **Google Safe Browsing API v4 (`GoogleSafeBrowsingProvider`)**:
+  - Registered automatically in `buildProviders()` only if `EXPO_PUBLIC_GOOGLE_SAFE_BROWSING_KEY` is present and not the placeholder string.
+  - Sends `POST https://safebrowsing.googleapis.com/v4/threatMatches:find` querying `ANY_PLATFORM` / `URL` entries across four threat lists: `MALWARE`, `SOCIAL_ENGINEERING`, `UNWANTED_SOFTWARE`, and `POTENTIALLY_HARMFUL_APPLICATION`.
+  - Maps each returned `ThreatMatch` into an independent `EvidenceItem` (`confidence: 0.92`, `verification: 'verified'`).
+- **PhishTank (`PhishTankProvider`)**:
+  - Full adapter implementation targeting `POST https://checkurl.phishtank.com/checkurl/` (`application/x-www-form-urlencoded`, custom `User-Agent: phishtank/scamshield-ai`), including web CORS guard and false-positive handling (`valid === false`). Kept in `providers/phishtank.ts` for native extensibility, though not currently wired into `buildProviders()` in `src/services/intelligence/index.ts`.
+
+---
+
+## Local Audit Ledger & Persistence
+
+Implemented in `src/hooks/use-history.ts` and `src/app/explore.tsx`:
+
+- **Storage Mechanism**: Persists an array of `HistoryItem` objects (`{ id, date, text, score, level, color, insights }`) in device-local `@react-native-async-storage/async-storage` under the `@scamshield_history` key.
+- **Lifecycle Sync**: Reloads automatically whenever the History tab gains focus via Expo Router's `useFocusEffect`.
+- **Audit Console (`HistoryScreen`)**:
+  - **Telemetry Summary Grid**: Live counts for `TOTAL SCANS`, `THREATS` (`danger`), `SUSPICIOUS` (`warning`), and `SAFE` (`safe`).
+  - **Search & Filter**: Case-insensitive substring filtering across both payload text and risk level, combined with filter chips (`All Scans`, `Threats Only`, `Suspicious`, `Clean`).
+  - **Record Management**: Individual entry deletion (`removeHistoryItem`) and full ledger purge (`clearHistory`), plus an empty-state call-to-action routing back to `/`.
+
+---
+
+## Cross-Platform UI & Design System
+
+- **Dark-First Design Token System (`src/constants/theme.ts`, `src/global.css`)**:
+  - `src/app/_layout.tsx` and `src/hooks/use-theme.ts` resolve `useColorScheme() === 'light' ? 'light' : 'dark'`, defaulting to the dark obsidian palette (`#070A12` background, `#0F1626` card surface, `#162137` secondary surface, `#1E2C48` elevated surface, `#10B981` cyber emerald accent, `#F43F5E` danger, `#F59E0B` warning, `#0EA5E9` info) with full light-mode parity.
+  - Web global CSS (`src/global.css`) loads `Inter` and `JetBrains Mono` from Google Fonts.
+- **Platform-Adaptive Navigation**:
+  - **iOS & Android (`src/components/app-tabs.tsx`)**: Uses `expo-router/unstable-native-tabs` (`NativeTabs`) with `Analyzer` (`index`) and `History` (`explore`) tabs.
+  - **Web (`src/components/app-tabs.web.tsx`)**: Custom responsive top navigation bar built on `expo-router/ui` (`Tabs`, `TabList`, `TabTrigger`, `TabSlot`) featuring brand header, tab switcher, and engine status indicator.
+- **Custom Vector Iconography (`src/components/icons.tsx`)**: 22 lightweight inline SVG components built with `react-native-svg` for consistent rendering across native and web without external icon font bundles.
+- **Animated Splash & Micro-Interactions (`src/components/animated-icon.tsx`, `src/app/index.tsx`)**: `react-native-reanimated` keyframe splash overlay coordinated with `expo-splash-screen` and `react-native-worklets`, plus animated press feedback (`PrimaryButton` scale transform).
+
+---
+
+## Repository Structure
+
+```
+ScamShieldAI/
+├── app.json                                  # Expo config (SDK 57, typedRoutes, reactCompiler, bundle IDs)
+├── eas.json                                  # EAS Build profiles (development, preview APK, production APK)
+├── eslint.config.js                          # ESLint 9 flat config extending eslint-config-expo
+├── package.json                              # Dependencies, Jest config, npm scripts
+├── tsconfig.json                             # Strict TypeScript config with @/* path aliases
+├── assets/                                   # App icons, splash icon, tab icons, adaptive icons
+├── scripts/
+│   └── reset-project.js                      # Expo starter reset utility
+└── src/
+    ├── global.css                            # Web typography (Inter, JetBrains Mono) & scrollbar styling
+    ├── app/
+    │   ├── _layout.tsx                       # Root ThemeProvider, SplashScreen hold, AnimatedSplashOverlay
+    │   ├── index.tsx                         # Threat Vector Analyzer screen (OCR, LLM analysis, results)
+    │   └── explore.tsx                       # Scan History & Security Audit Log screen
+    ├── components/
+    │   ├── animated-icon.tsx                 # Reanimated splash overlay & animated icon (native)
+    │   ├── animated-icon.web.tsx             # Animated icon (web)
+    │   ├── animated-icon.module.css          # CSS animations for web icon
+    │   ├── app-tabs.tsx                      # NativeTabs navigator (iOS/Android)
+    │   ├── app-tabs.web.tsx                  # Custom top navigation bar (Web)
+    │   ├── external-link.tsx                 # Platform-aware external link handler
+    │   ├── hint-row.tsx                      # Reusable key-value hint row
+    │   ├── icons.tsx                         # Custom react-native-svg icon suite
+    │   ├── intelligence-panel.tsx            # Threat evidence cards, provider telemetry & disclaimers
+    │   ├── themed-text.tsx                   # Tokenized typography component (display → code variants)
+    │   ├── themed-view.tsx                   # Tokenized themed container
+    │   ├── web-badge.tsx                     # Web platform badge
+    │   └── ui/collapsible.tsx                # Collapsible section UI primitive
+    ├── constants/
+    │   └── theme.ts                          # Colors (dark/light), Typography, Spacing, Radius, Elevation, Motion
+    ├── hooks/
+    │   ├── use-color-scheme.ts               # Native color scheme hook
+    │   ├── use-color-scheme.web.ts           # SSR/hydration-safe web color scheme hook (defaults to dark)
+    │   ├── use-history.ts                    # AsyncStorage audit history hook
+    │   └── use-theme.ts                      # Resolved theme token selector
+    └── services/
+        ├── entity-extractor.ts               # Regex extraction & normalization (URLs, domains, phones, emails)
+        ├── ocr.ts                            # 3-tier Vision-LLM OCR fallback service via OpenRouter
+        └── intelligence/
+            ├── index.ts                      # Provider registry, concurrent orchestrator, dedup & rankScore
+            ├── types.ts                      # Shared EvidenceItem, ProviderResult & IntelligenceProvider types
+            ├── providers/
+            │   ├── openphish.ts              # OpenPhish GitHub mirror feed adapter + 12h in-memory cache
+            │   ├── google-safe-browsing.ts   # Google Safe Browsing API v4 Lookup adapter
+            │   └── phishtank.ts              # PhishTank API reference adapter (with web CORS guard)
+            └── __tests__/
+                └── intelligence.test.ts      # 24 unit tests (entity extractor, providers, orchestrator)
+```
+
+---
+
+## Technology Stack & Build Configuration
+
+| Layer | Technology / Version | Notes |
+|---|---|---|
+| Framework | Expo SDK 57 (`~57.0.25`), React Native `0.86.3`, React `19.2.3` | Continuous Native Generation (no checked-in `ios/` or `android/` folders) |
+| Language | TypeScript `~6.0.3` (`strict: true`) | Path aliases `@/*` → `./src/*`, `@/assets/*` → `./assets/*` |
+| Routing | Expo Router `~57.0.23` | File-based routes, `experiments.typedRoutes: true`, `experiments.reactCompiler: true` |
+| AI / Vision Inference | OpenRouter Chat Completions API | `meta-llama/llama-3.1-8b-instruct` (analysis); Gemma 4 27B/31B & Gemini 2.5 Flash Lite (OCR) |
+| Threat Feeds | OpenPhish public feed + Google Safe Browsing v4 | Zero-config OpenPhish + optional GSB lookup |
+| Local Storage | `@react-native-async-storage/async-storage` `2.2.0` | On-device audit ledger (`@scamshield_history`) |
+| Media Capture | `expo-image-picker` `~57.0.20` | Camera & photo library access with base64 export |
+| Animations & Graphics | `react-native-reanimated` `4.5.1`, `react-native-worklets` `0.10.1`, `react-native-svg` `15.15.4` | Keyframe splash transitions & custom SVG icon suite |
+| Testing & Linting | Jest `~29.7.0`, `jest-expo` `~57.0.6`, ESLint `^9.0.0`, `eslint-config-expo` `~57.0.2` | 24 mocked unit tests |
+| Build & Distribution | EAS (`eas.json`) | `development` (internal dev client), `preview` (Android APK), `production` (Android APK), Android pkg `com.raiden17.scamshieldai` |
+
+---
+
+## Installation, Configuration & Usage
+
+### 1. Install Dependencies
 
 ```bash
 npm install
-npx expo start
 ```
 
-You need `EXPO_PUBLIC_OPENROUTER_API_KEY` set in a `.env` file at the project root. The app won't work without it.
+### 2. Configure Environment Variables
 
----
-
-## Features
-
-### 1. AI-Powered Scam Detection
-The heart of the app. You paste or type a suspicious message and press Analyze. The app sends it to an AI model (`meta-llama/llama-3.1-8b-instruct` via OpenRouter) which is instructed to act as a cybersecurity expert. The AI returns:
-
-- A **risk score** from 0–99
-- A **risk level**: Safe, Moderate Risk, or High Risk
-- A list of **findings** — each one explaining exactly what triggered suspicion (e.g. "Urgency language detected", "Suspicious domain", "Requests personal info")
-
-Everything is structured JSON — the AI is forced to return valid, parseable output every time.
-
----
-
-### 2. OCR — Scan a Screenshot
-Instead of typing, you can pick a screenshot from your gallery. The app uses a separate AI vision model to read the text out of the image and then feeds that text into the scam analyzer. You also see exactly what text was extracted, so you know what the AI actually read.
-
-The OCR uses a **3-model fallback chain** — if the first model fails, it tries the next one automatically:
-1. Gemma 4 27B (free)
-2. Gemma 4 31B (free fallback)
-3. Gemini 2.5 Flash Lite (paid fallback, very cheap)
-
----
-
-### 3. Live Scam Intelligence (Phase 3 — new)
-After the AI gives its verdict, the app separately checks every URL found in the message against **real threat databases** in real time. This is completely separate from the AI — it provides independent, traceable evidence.
-
-**Provider 1 — OpenPhish** (works with zero setup, zero account needed)
-- OpenPhish maintains a live list of ~40,000 active phishing websites, updated every 12 hours
-- The app downloads this list from the official OpenPhish GitHub mirror
-- It checks every URL in your message against this list — exact URL match and domain-level match
-- If found: tells you it's a confirmed phishing site with confidence score 0.90 (exact) or 0.65 (same domain, different path)
-- The list is cached in memory for 12 hours so repeat scans are instant
-- Works offline after the first fetch
-
-**Provider 2 — Google Safe Browsing** (optional, needs a free Google Cloud API key)
-- Google's own threat database covering malware, phishing, unwanted software, and harmful apps
-- More comprehensive than OpenPhish — backed by Google's crawling infrastructure
-- Free for non-commercial use
-- To enable: create an API key at console.cloud.google.com (5 minutes), paste it in `.env`
-- If the key is not set, this provider is silently skipped — nothing breaks
-
-Both providers run **at the same time** (parallel), results are de-duplicated, and the most confident findings are shown first.
-
----
-
-### 4. Scan History
-Every analysis you run is automatically saved to your device. The History tab shows:
-- Risk score and color-coded badge for each past scan
-- Date and time
-- A preview of what was analyzed
-- You can clear all history with one tap
-
-History is stored locally on the device using AsyncStorage — no data leaves the device for this feature.
-
----
-
-### 5. Results Display
-- **Score Ring**: A circular gauge showing the 0–99 risk score, color-coded (green/yellow/red)
-- **Risk Badge**: A pill label — "Safe", "Moderate Risk", or "High Risk"
-- **Findings List**: Each AI finding shown as a row with a colored dot and explanation
-- **Extracted Text**: If you scanned an image, the raw OCR output is shown so you can verify it
-- **Intelligence Panel**: The live threat database results appear below, showing which databases flagged the URL, with source links, confidence scores, and caveats
-
----
-
-### 6. Design & UX
-- Dark-first design (defaults to dark mode even if system is unspecified)
-- Full light/dark mode support
-- Works on iOS, Android, and web browsers
-- Native tab bar on mobile, custom top nav bar on web
-- Animated splash screen transition
-- Press animations on buttons (subtle scale effect)
-- Text input with character counter, focus highlight, and clear button
-
----
-
-## Architecture
-
-```
-User submits message (text or image)
-        │
-        ▼
-   [OCR — if image]          ← Vision LLM reads text from image
-        │
-        ▼
-   [Scam Analyzer]           ← LLM classifies text, returns score + findings
-        │
-        ├──► Save to History  (AsyncStorage, local)
-        │
-        └──► [Intelligence]   ← Checks URLs against threat databases (parallel)
-                 │
-                 ├── OpenPhish (GitHub feed, no key needed)
-                 └── Google Safe Browsing (optional, free key)
-```
-
-All API calls run on the client — there is no backend server. The app talks directly to OpenRouter (for AI) and threat database APIs from the device.
-
----
-
-## Tech Stack
-
-| What | How |
-|---|---|
-| Framework | Expo SDK 57 / React Native 0.86 |
-| Language | TypeScript (strict mode) |
-| Navigation | Expo Router (file-based) |
-| AI Models | OpenRouter → Llama 3.1 8B + Gemma 4 (vision) |
-| OCR | Vision LLM cascade (3 models, auto-fallback) |
-| Threat DB 1 | OpenPhish community feed (GitHub mirror) |
-| Threat DB 2 | Google Safe Browsing API v4 (optional) |
-| Local Storage | AsyncStorage (scan history) |
-| Animations | react-native-reanimated (keyframes + worklets) |
-| Testing | Jest + jest-expo (24 unit tests, all passing) |
-| Build | EAS (Expo Application Services) |
-
----
-
-## Environment Variables
+Create a `.env` file at the project root (`ScamShieldAI/.env`, excluded from Git via `.gitignore`):
 
 ```env
-# Required — get from openrouter.ai
-EXPO_PUBLIC_OPENROUTER_API_KEY=your_key_here
+# Required — OpenRouter API key (https://openrouter.ai)
+# Powers both Llama 3.1 8B threat analysis and the 3-tier Vision-LLM OCR cascade.
+EXPO_PUBLIC_OPENROUTER_API_KEY=your_openrouter_api_key_here
 
-# Optional — get from console.cloud.google.com (Safe Browsing API, free)
-# If blank, only OpenPhish runs. App still works normally.
+# Optional — Google Cloud Safe Browsing API v4 key (https://console.cloud.google.com)
+# If omitted or left blank, Google Safe Browsing is skipped and OpenPhish still runs normally.
 EXPO_PUBLIC_GOOGLE_SAFE_BROWSING_KEY=
 ```
 
+### 3. Run the Application
+
+```bash
+npx expo start          # Launch Expo Dev Server (scan QR with Expo Go / dev client)
+npm run android         # Start on Android emulator/device
+npm run ios             # Start on iOS simulator/device
+npm run web             # Start static/web development server
+```
+
+### 4. Build with EAS
+
+```bash
+npx eas-cli@latest build --profile preview --platform android
+```
+
 ---
 
-## Tests
+## Verification & Testing
+
+### Unit Tests (`24 / 24` passing)
 
 ```bash
 npm test
 ```
 
-24 unit tests covering:
-- Entity extraction (URLs, phones, emails from raw text)
-- OpenPhish provider (exact match, domain match, no-match, timeout, feed error)
-- Google Safe Browsing provider (matched, multi-threat, bad key, timeout, malformed JSON)
-- Orchestrator (not_performed, matched, deduplication, unavailability, timestamps)
+Executed via `jest` (`jest-expo` preset) against `src/services/intelligence/__tests__/intelligence.test.ts` with mocked `global.fetch` and injected OpenPhish feed cache (`_setFeedCacheForTesting`):
+
+- **Entity Extractor (`6 tests`)**: HTTPS URL extraction, multi-URL deduplication, email extraction, international phone normalization, clean OTP handling, verbatim `originalText` preservation.
+- **OpenPhish Provider (`6 tests`)**: Exact match (`0.90`), domain-level partial match (`0.65`), `no_match`, network failure → `unavailable`, timeout (`AbortError`) → `unavailable`, non-throwing contract.
+- **Google Safe Browsing Provider (`7 tests`)**: Single threat match (`0.92`), empty matches → `no_match`, multi-threat expansion (`MALWARE` + `SOCIAL_ENGINEERING`), HTTP 400 invalid key → `unavailable`, timeout → `unavailable`, malformed JSON → `error`, non-throwing contract.
+- **Orchestrator (`5 tests`)**: `not_performed` when no URLs exist (zero fetch calls), matched evidence propagation, duplicate-URL deduplication, graceful handling of provider unavailability, ISO-8601 `completedAt` timestamp.
+
+### Typechecking & Linting
+
+```bash
+npx tsc --noEmit        # Strict TypeScript check (0 errors)
+npx eslint src          # ESLint 9 flat config check (0 errors)
+```
 
 ---
 
-## For the Journal Paper
+## Known Limitations, Threat Model & Future Work
 
-> ScamShieldAI is a cross-platform mobile application for real-time scam and phishing detection. It combines two complementary detection approaches:
->
-> **1. AI-based content analysis** — A large language model (Llama 3.1 8B via OpenRouter) analyzes message text and returns a structured risk assessment (score 0–99, risk level, per-finding explanations). An upstream OCR layer (3-model cascade) enables analysis of screenshot images in addition to raw text.
->
-> **2. Live threat intelligence** — A modular, provider-adapter service independently checks extracted URLs against real-time threat feeds. The OpenPhish community feed (updated every 12 hours, ~40,000 active phishing URLs) runs with zero configuration. Google Safe Browsing v4 is integrated as an optional second provider. Evidence is de-duplicated, confidence-ranked, and surfaced alongside the AI verdict.
->
-> The two systems are intentionally independent — the AI verdict cannot be influenced by the intelligence results and vice versa — providing two distinct lines of evidence for a more trustworthy overall assessment.
->
-> The app runs entirely client-side (no proprietary backend) and persists scan history locally on the device.
+For academic evaluation and journal reporting, the following architectural boundaries and limitations should be noted:
+
+1. **Client-Side API Credential Packaging**: Because ScamShieldAI operates without a proprietary backend, `EXPO_PUBLIC_*` environment variables are bundled into client builds. While suitable for academic prototyping and user-supplied keys, production distribution requires a lightweight serverless proxy to safeguard provider API keys and enforce per-user rate limits.
+2. **Threat Feed Latency & Coverage**:
+   - OpenPhish's public feed refreshes every ~12 hours and does not include per-URL publication timestamps (`reportedAt: null`), leaving a detection window for ephemeral zero-hour phishing links.
+   - Google Safe Browsing relies on blocklist indexing and cache durations; absence of a match does not prove benignity.
+3. **Entity-to-Provider Coverage Gap**: `entity-extractor.ts` already extracts `domains`, `phones`, and `emails` alongside `urls`, whereas active providers (`OpenPhishProvider`, `GoogleSafeBrowsingProvider`) inspect `urls` only. Adding phone-reputation, domain-age/WHOIS, or email-reputation adapters is straightforward via the `IntelligenceProvider` interface.
+4. **LLM Calibration & Non-Determinism**: Heuristic risk scores (`0–99`) depend on prompt adherence and model behavior (`meta-llama/llama-3.1-8b-instruct`); systematic benchmark evaluation (precision, recall, F1, false-positive rate on benign URLs, and OCR character error rate across adversarial screenshots) is recommended as future empirical validation.
+5. **Privacy Boundary**: Local scan history (`@scamshield_history`) never leaves the device, whereas analyzed message text, base64 images (when OCR is used), and extracted URLs are transmitted directly to OpenRouter and configured threat-intelligence APIs.
+6. **UI Telemetry Label vs. Active Registry**: The analyzer header subtitle references `LLAMA 3.1 • SAFE BROWSING • PHISHTANK`, while `buildProviders()` in `src/services/intelligence/index.ts` actively invokes OpenPhish and optional Google Safe Browsing (with `PhishTankProvider` implemented as a native-only reference adapter).
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
