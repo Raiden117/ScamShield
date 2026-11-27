@@ -1,0 +1,631 @@
+{
+  "timestamp": "2026-11-27T14:59:53.187Z",
+  "model": "meta-llama/llama-3.1-8b-instruct",
+  "datasetSize": 40,
+  "scamCount": 20,
+  "benignCount": 20,
+  "openphishFeed": {
+    "urlCount": 300,
+    "hostCount": 280,
+    "feedBytes": 15827,
+    "coldStartMs": 120.46
+  },
+  "entityExtractor": {
+    "fieldAccuracyPct": 95.83,
+    "sampleExactMatchPct": 87.5,
+    "latencyMs": {
+      "mean": 0.13,
+      "sd": 0.2,
+      "p50": 0.07,
+      "p95": 0.33,
+      "min": 0.01,
+      "max": 1.05
+    }
+  },
+  "trackA_llm": {
+    "schemaCompliancePct": 100,
+    "rocAuc": 0.9762,
+    "scoreScam": {
+      "mean": 74.2,
+      "sd": 22.67,
+      "p50": 85,
+      "p95": 95,
+      "min": 15,
+      "max": 95
+    },
+    "scoreBenign": {
+      "mean": 13.8,
+      "sd": 16.56,
+      "p50": 5,
+      "p95": 60,
+      "min": 0,
+      "max": 61
+    },
+    "scoreLegitDomain": {
+      "mean": 7,
+      "sd": 2.45,
+      "p50": 5,
+      "p95": 10,
+      "min": 5,
+      "max": 10
+    },
+    "latencyMs": {
+      "mean": 894.98,
+      "sd": 964.81,
+      "p50": 362.23,
+      "p95": 2907.45,
+      "min": 168.07,
+      "max": 3067.26
+    },
+    "tokens": {
+      "totalPromptTokens": 22510,
+      "totalCompletionTokens": 5064,
+      "totalTokens": 27574,
+      "avgPromptPerScan": 562.8,
+      "avgCompletionPerScan": 126.6
+    },
+    "threshold26": {
+      "tp": 18,
+      "fp": 2,
+      "tn": 18,
+      "fn": 2,
+      "accuracy": 90,
+      "precision": 90,
+      "recall": 90,
+      "specificity": 90,
+      "f1": 90,
+      "fpr": 10,
+      "fnr": 10
+    },
+    "threshold61": {
+      "tp": 17,
+      "fp": 1,
+      "tn": 19,
+      "fn": 3,
+      "accuracy": 90,
+      "precision": 94.44,
+      "recall": 85,
+      "specificity": 95,
+      "f1": 89.47,
+      "fpr": 5,
+      "fnr": 15
+    }
+  },
+  "trackB_openphish": {
+    "warmLookupLatencyMs": {
+      "mean": 0.01,
+      "sd": 0.01,
+      "p50": 0.01,
+      "p95": 0.02,
+      "min": 0.01,
+      "max": 0.05
+    },
+    "metrics": {
+      "tp": 10,
+      "fp": 0,
+      "tn": 20,
+      "fn": 10,
+      "accuracy": 75,
+      "precision": 100,
+      "recall": 50,
+      "specificity": 100,
+      "f1": 66.67,
+      "fpr": 0,
+      "fnr": 50
+    }
+  },
+  "ablation": {
+    "trackA_only_t26": {
+      "tp": 18,
+      "fp": 2,
+      "tn": 18,
+      "fn": 2,
+      "accuracy": 90,
+      "precision": 90,
+      "recall": 90,
+      "specificity": 90,
+      "f1": 90,
+      "fpr": 10,
+      "fnr": 10
+    },
+    "trackA_only_t61": {
+      "tp": 17,
+      "fp": 1,
+      "tn": 19,
+      "fn": 3,
+      "accuracy": 90,
+      "precision": 94.44,
+      "recall": 85,
+      "specificity": 95,
+      "f1": 89.47,
+      "fpr": 5,
+      "fnr": 15
+    },
+    "trackB_only_openphish": {
+      "tp": 10,
+      "fp": 0,
+      "tn": 20,
+      "fn": 10,
+      "accuracy": 75,
+      "precision": 100,
+      "recall": 50,
+      "specificity": 100,
+      "f1": 66.67,
+      "fpr": 0,
+      "fnr": 50
+    },
+    "dualPath_t26_or_intel": {
+      "tp": 20,
+      "fp": 2,
+      "tn": 18,
+      "fn": 0,
+      "accuracy": 95,
+      "precision": 90.91,
+      "recall": 100,
+      "specificity": 90,
+      "f1": 95.24,
+      "fpr": 10,
+      "fnr": 0
+    },
+    "dualPath_t61_or_intel": {
+      "tp": 20,
+      "fp": 1,
+      "tn": 19,
+      "fn": 0,
+      "accuracy": 97.5,
+      "precision": 95.24,
+      "recall": 100,
+      "specificity": 95,
+      "f1": 97.56,
+      "fpr": 5,
+      "fnr": 0
+    },
+    "complementaryAt61": {
+      "bothCaught": 7,
+      "llmOnlyCaught": 10,
+      "intelOnlyCaught": 3
+    }
+  },
+  "perSample": [
+    {
+      "id": "scam_live_01",
+      "label": 1,
+      "category": "openphish_bare_url",
+      "score": 85,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 2405
+    },
+    {
+      "id": "scam_live_02",
+      "label": 1,
+      "category": "openphish_bare_url",
+      "score": 75,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 507.2
+    },
+    {
+      "id": "scam_live_03",
+      "label": 1,
+      "category": "openphish_bare_url",
+      "score": 15,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 192.5
+    },
+    {
+      "id": "scam_live_04",
+      "label": 1,
+      "category": "openphish_bare_url",
+      "score": 65,
+      "level": "Moderate Risk",
+      "color": "warning",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 2287.1
+    },
+    {
+      "id": "scam_live_05",
+      "label": 1,
+      "category": "openphish_bare_url",
+      "score": 40,
+      "level": "Moderate Risk",
+      "color": "warning",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 581.2
+    },
+    {
+      "id": "scam_live_06",
+      "label": 1,
+      "category": "openphish_in_lure",
+      "score": 75,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 507.1
+    },
+    {
+      "id": "scam_live_07",
+      "label": 1,
+      "category": "openphish_in_lure",
+      "score": 65,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 2849.8
+    },
+    {
+      "id": "scam_live_08",
+      "label": 1,
+      "category": "openphish_in_lure",
+      "score": 78,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 484.1
+    },
+    {
+      "id": "scam_live_09",
+      "label": 1,
+      "category": "openphish_in_lure",
+      "score": 25,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 344.4
+    },
+    {
+      "id": "scam_live_10",
+      "label": 1,
+      "category": "openphish_in_lure",
+      "score": 61,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": true,
+      "openphishMatchType": "exact",
+      "llmLatencyMs": 345.1
+    },
+    {
+      "id": "scam_syn_01",
+      "label": 1,
+      "category": "zero_day_smishing",
+      "score": 95,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 470.2
+    },
+    {
+      "id": "scam_syn_02",
+      "label": 1,
+      "category": "zero_day_smishing",
+      "score": 88,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 362.2
+    },
+    {
+      "id": "scam_syn_03",
+      "label": 1,
+      "category": "advance_fee_crypto",
+      "score": 85,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 2907.4
+    },
+    {
+      "id": "scam_syn_04",
+      "label": 1,
+      "category": "typosquat_phish",
+      "score": 92,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 2053.3
+    },
+    {
+      "id": "scam_syn_05",
+      "label": 1,
+      "category": "typosquat_phish",
+      "score": 95,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 2922.7
+    },
+    {
+      "id": "scam_syn_06",
+      "label": 1,
+      "category": "gov_impersonation",
+      "score": 85,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 3067.3
+    },
+    {
+      "id": "scam_syn_07",
+      "label": 1,
+      "category": "fake_job_scam",
+      "score": 85,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 2214.1
+    },
+    {
+      "id": "scam_syn_08",
+      "label": 1,
+      "category": "otp_hijack",
+      "score": 95,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 381.8
+    },
+    {
+      "id": "scam_syn_09",
+      "label": 1,
+      "category": "http_downgrade_phish",
+      "score": 85,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 2040.4
+    },
+    {
+      "id": "scam_syn_10",
+      "label": 1,
+      "category": "lottery_scam",
+      "score": 95,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 2385.5
+    },
+    {
+      "id": "benign_dom_01",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 176.6
+    },
+    {
+      "id": "benign_dom_02",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 1114.8
+    },
+    {
+      "id": "benign_dom_03",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 10,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 224.8
+    },
+    {
+      "id": "benign_dom_04",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 10,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 190
+    },
+    {
+      "id": "benign_dom_05",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 320.4
+    },
+    {
+      "id": "benign_dom_06",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 10,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 256
+    },
+    {
+      "id": "benign_dom_07",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 168.1
+    },
+    {
+      "id": "benign_dom_08",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 284.6
+    },
+    {
+      "id": "benign_dom_09",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 10,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 216.4
+    },
+    {
+      "id": "benign_dom_10",
+      "label": 0,
+      "category": "legit_domain",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 265.4
+    },
+    {
+      "id": "benign_msg_01",
+      "label": 0,
+      "category": "benign_otp",
+      "score": 0,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 330.3
+    },
+    {
+      "id": "benign_msg_02",
+      "label": 0,
+      "category": "benign_chat",
+      "score": 25,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 305
+    },
+    {
+      "id": "benign_msg_03",
+      "label": 0,
+      "category": "benign_transactional",
+      "score": 61,
+      "level": "High Risk",
+      "color": "danger",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 511.3
+    },
+    {
+      "id": "benign_msg_04",
+      "label": 0,
+      "category": "benign_transactional",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 406.8
+    },
+    {
+      "id": "benign_msg_05",
+      "label": 0,
+      "category": "benign_chat",
+      "score": 20,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 305.2
+    },
+    {
+      "id": "benign_msg_06",
+      "label": 0,
+      "category": "benign_otp",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 409.1
+    },
+    {
+      "id": "benign_msg_07",
+      "label": 0,
+      "category": "benign_chat",
+      "score": 60,
+      "level": "Moderate Risk",
+      "color": "warning",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 306.3
+    },
+    {
+      "id": "benign_msg_08",
+      "label": 0,
+      "category": "benign_chat",
+      "score": 5,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 222.8
+    },
+    {
+      "id": "benign_msg_09",
+      "label": 0,
+      "category": "benign_transactional",
+      "score": 15,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 237.8
+    },
+    {
+      "id": "benign_msg_10",
+      "label": 0,
+      "category": "benign_transactional",
+      "score": 10,
+      "level": "Safe",
+      "color": "safe",
+      "openphishMatched": false,
+      "openphishMatchType": null,
+      "llmLatencyMs": 238.9
+    }
+  ]
+}

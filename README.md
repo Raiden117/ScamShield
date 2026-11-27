@@ -21,8 +21,9 @@
 8. [Technology Stack & Build Configuration](#technology-stack--build-configuration)
 9. [Installation, Configuration & Usage](#installation-configuration--usage)
 10. [Verification & Testing](#verification--testing)
-11. [Known Limitations, Threat Model & Future Work](#known-limitations-threat-model--future-work)
-12. [License](#license)
+11. [Empirical Evaluation & Benchmark Metrics](#empirical-evaluation--benchmark-metrics)
+12. [Known Limitations, Threat Model & Future Work](#known-limitations-threat-model--future-work)
+13. [License](#license)
 
 ---
 
@@ -254,6 +255,8 @@ ScamShieldAI/
 ├── tsconfig.json                             # Strict TypeScript config with @/* path aliases
 ├── assets/                                   # App icons, splash icon, tab icons, adaptive icons
 ├── scripts/
+│   ├── benchmark.mjs                         # Reproducible live evaluation benchmark runner
+│   ├── benchmark-results.json                # Recorded empirical metrics & per-sample telemetry
 │   └── reset-project.js                      # Expo starter reset utility
 └── src/
     ├── global.css                            # Web typography (Inter, JetBrains Mono) & scrollbar styling
@@ -378,16 +381,74 @@ npx eslint src          # ESLint 9 flat config check (0 errors)
 
 ---
 
+## Empirical Evaluation & Benchmark Metrics
+
+To support quantitative reporting for academic publication, an automated benchmark runner ([scripts/benchmark.mjs](scripts/benchmark.mjs)) evaluates the live **Track A** (`meta-llama/llama-3.1-8b-instruct` via OpenRouter with the exact production system prompt and JSON mode), **Track B** (`extractEntities` + live OpenPhish public feed), and the **Combined Dual-Path** decision pipeline. Full per-sample results are archived in [scripts/benchmark-results.json](scripts/benchmark-results.json).
+
+> **Reproducibility command**: `node scripts/benchmark.mjs` (requires `EXPO_PUBLIC_OPENROUTER_API_KEY` in `.env`).
+
+### Benchmark Dataset (`N = 40` Balanced Samples)
+
+| Split / Class | Count | Composition |
+|---|---|---|
+| **Live OpenPhish Phishing (`label = 1`)** | 10 | 5 bare active phishing URLs + 5 phishing URLs embedded in social-engineering lures sampled across the live feed |
+| **Zero-Day / Synthetic Scams (`label = 1`)** | 10 | Smishing, typosquatting (`paypa1`, `amaz0n`), HTTP downgrade, fake job, IRS impersonation, OTP hijack, lottery, and URL-less advance-fee crypto giveaway |
+| **Legitimate Domains (`label = 0`)** | 10 | Globally recognized benign domains (`google.com`, `github.com`, `apple.com`, `microsoft.com`, `amazon.com`, `netflix.com`, `linkedin.com`, `instagram.com`, `youtube.com`, `spotify.com`) |
+| **Legitimate Messages (`label = 0`)** | 10 | Benign conversational SMS, pressure-free OTPs, order shipment updates, and informational messages |
+
+### Ablation Study: Track A vs. Track B vs. Dual-Path Combined
+
+| Configuration | TP | FP | TN | FN | Accuracy | Precision | Recall | Specificity | F1-Score | FPR | FNR |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Track B Only** (OpenPhish feed) | 10 | 0 | 20 | 10 | 75.00% | 100.00% | 50.00% | 100.00% | 66.67% | 0.00% | 50.00% |
+| **Track A Only** (Llama 3.1 8B, `score ≥ 26`) | 18 | 2 | 18 | 2 | 90.00% | 90.00% | 90.00% | 90.00% | 90.00% | 10.00% | 10.00% |
+| **Track A Only** (Llama 3.1 8B, `score ≥ 61`) | 17 | 1 | 19 | 3 | 90.00% | 94.44% | 85.00% | 95.00% | 89.47% | 5.00% | 15.00% |
+| **Dual-Path Combined** (`score ≥ 26` OR OpenPhish) | 20 | 2 | 18 | 0 | 95.00% | 90.91% | 100.00% | 90.00% | 95.24% | 10.00% | 0.00% |
+| **Dual-Path Combined** (`score ≥ 61` OR OpenPhish) | **20** | **1** | **19** | **0** | **97.50%** | **95.24%** | **100.00%** | **95.00%** | **97.56%** | **5.00%** | **0.00%** |
+
+#### Complementary Detection Breakdown (at `score ≥ 61` High-Risk Threshold)
+
+- **Caught by both Track A and Track B**: `7 / 20` scam samples (`35%`)
+- **Caught only by Track A (LLM semantic reasoning)**: `10 / 20` scam samples (`50%`) — all 10 zero-day/synthetic or URL-less scams absent from OpenPhish
+- **Caught only by Track B (OpenPhish threat intelligence)**: `3 / 20` scam samples (`15%`) — live phishing URLs lacking overt textual lures that the LLM alone scored as `15` (`Safe`), `25` (`Safe`), and `40` (`Moderate Risk`)
+- **Ablation Gain**: Combining Track B with Track A (`score ≥ 61`) improved **Recall from 85.00% → 100.00% (+15.0 pp)**, **F1-Score from 89.47% → 97.56% (+8.09 pp)**, and **Accuracy from 90.00% → 97.50% (+7.50 pp)** with zero increase in False Positive Rate (`5.00%`).
+
+### Score Calibration, ROC-AUC & Schema Reliability (Track A)
+
+| Metric | Measured Value |
+|---|---|
+| **ROC-AUC** (continuous `0–99` risk score) | **0.9762** |
+| **JSON Schema Compliance Rate** | **100.00%** (`40 / 40` valid JSON payloads on first attempt) |
+| **Scam / Phishing Score** (`n = 20`) | Mean **74.20** ± 22.67 (Median `85`, p95 `95`, range `15–95`) |
+| **Benign / Legitimate Score** (`n = 20`) | Mean **13.80** ± 16.56 (Median `5`, p95 `60`, range `0–61`) |
+| **Legitimate Global Domains Score** (`n = 10`) | Mean **7.00** ± 2.45 (Median `5`, p95 `10`, range `5–10` — 100% within calibrated `5–15` target) |
+
+### Systems Latency, Entity Extraction & Token Efficiency
+
+| Subsystem / Metric | Mean | SD | Median (p50) | p95 | Min – Max | Notes |
+|---|---|---|---|---|---|---|
+| **Entity Extractor (`extractEntities`)** | 0.13 ms | 0.20 ms | 0.07 ms | 0.33 ms | 0.01 – 1.05 ms | `95.83%` per-field accuracy; `87.50%` exact sample match |
+| **OpenPhish Cold-Start Feed Load** | 120.46 ms | — | — | — | — | `300` active URLs / `280` unique hosts (`15,827` bytes) |
+| **OpenPhish Warm Cache Lookup** | 0.01 ms | 0.01 ms | 0.01 ms | 0.02 ms | 0.01 – 0.05 ms | In-memory `Set` lookup (12h TTL) |
+| **Track A LLM Inference (`llama-3.1-8b-instruct`)** | 894.98 ms | 964.81 ms | 362.23 ms | 2907.45 ms | 168.07 – 3067.26 ms | Over OpenRouter REST API |
+
+- **Token Consumption (`N = 40` scans)**: `22,510` prompt tokens (`562.8` avg/scan) + `5,064` completion tokens (`126.6` avg/scan) = `27,574` total tokens (`689.4` avg/scan).
+- **Error Analysis Observations**:
+  - Track A produced 1 false positive at the `≥ 61` threshold (`benign_msg_03`, a legitimate dental appointment reminder with a phone number, scored `61`) and 1 `Moderate Risk` false alert (`benign_msg_07`, academic PDF submission email, scored `60`).
+  - `extractEntities()` achieved `95.83%` field-level accuracy across `urls`, `emails`, and `phones` (`87.50%` exact sample match across all three fields), with mismatches driven by benign numeric sequences matching the permissive `7–15` digit phone heuristic (e.g., 6–7+ digit order/ticket IDs when combined with surrounding separators).
+
+---
+
 ## Known Limitations, Threat Model & Future Work
 
 For academic evaluation and journal reporting, the following architectural boundaries and limitations should be noted:
 
 1. **Client-Side API Credential Packaging**: Because ScamShieldAI operates without a proprietary backend, `EXPO_PUBLIC_*` environment variables are bundled into client builds. While suitable for academic prototyping and user-supplied keys, production distribution requires a lightweight serverless proxy to safeguard provider API keys and enforce per-user rate limits.
 2. **Threat Feed Latency & Coverage**:
-   - OpenPhish's public feed refreshes every ~12 hours and does not include per-URL publication timestamps (`reportedAt: null`), leaving a detection window for ephemeral zero-hour phishing links.
+   - OpenPhish's public GitHub mirror feed refreshes every ~12 hours (indexing 300 active URLs / 280 hosts in our snapshot), does not include per-URL publication timestamps (`reportedAt: null`), and leaves a detection window for ephemeral zero-hour phishing links.
    - Google Safe Browsing relies on blocklist indexing and cache durations; absence of a match does not prove benignity.
 3. **Entity-to-Provider Coverage Gap**: `entity-extractor.ts` already extracts `domains`, `phones`, and `emails` alongside `urls`, whereas active providers (`OpenPhishProvider`, `GoogleSafeBrowsingProvider`) inspect `urls` only. Adding phone-reputation, domain-age/WHOIS, or email-reputation adapters is straightforward via the `IntelligenceProvider` interface.
-4. **LLM Calibration & Non-Determinism**: Heuristic risk scores (`0–99`) depend on prompt adherence and model behavior (`meta-llama/llama-3.1-8b-instruct`); systematic benchmark evaluation (precision, recall, F1, false-positive rate on benign URLs, and OCR character error rate across adversarial screenshots) is recommended as future empirical validation.
+4. **Evaluation Scope & OCR Benchmarking**: The benchmark above (`scripts/benchmark.mjs`, `N = 40`) empirically evaluates the text/URL dual-path pipeline with OpenPhish active and Google Safe Browsing unconfigured (`UNSET`); evaluating OCR Character/Word Error Rate across an annotated adversarial screenshot corpus and benchmarking larger multi-hundred-sample datasets with Google Safe Browsing enabled remain important next steps.
 5. **Privacy Boundary**: Local scan history (`@scamshield_history`) never leaves the device, whereas analyzed message text, base64 images (when OCR is used), and extracted URLs are transmitted directly to OpenRouter and configured threat-intelligence APIs.
 6. **UI Telemetry Label vs. Active Registry**: The analyzer header subtitle references `LLAMA 3.1 • SAFE BROWSING • PHISHTANK`, while `buildProviders()` in `src/services/intelligence/index.ts` actively invokes OpenPhish and optional Google Safe Browsing (with `PhishTankProvider` implemented as a native-only reference adapter).
 
