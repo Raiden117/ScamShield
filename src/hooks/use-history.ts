@@ -61,6 +61,16 @@ export function useHistory() {
     }
   };
 
+  const removeHistoryItem = async (id: string) => {
+    try {
+      const newHistory = history.filter((item) => item.id !== id);
+      setHistory(newHistory);
+      await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory));
+    } catch (e) {
+      console.error('Failed to remove history item:', e);
+    }
+  };
+
   const clearHistory = async () => {
     try {
       await AsyncStorage.removeItem(HISTORY_KEY);
@@ -70,5 +80,5 @@ export function useHistory() {
     }
   };
 
-  return { history, isLoading, addHistoryItem, clearHistory, loadHistory };
+  return { history, isLoading, addHistoryItem, removeHistoryItem, clearHistory, loadHistory };
 }

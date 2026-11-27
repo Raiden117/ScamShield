@@ -5,7 +5,7 @@ import { Colors } from '@/constants/theme';
 
 export default function AppTabs() {
   const scheme   = useColorScheme();
-  const resolved = scheme === 'unspecified' || !scheme ? 'dark' : scheme;
+  const resolved = scheme === 'light' ? 'light' : 'dark';
   const colors   = Colors[resolved];
 
   return (

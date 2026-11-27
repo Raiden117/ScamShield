@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +12,24 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import {
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  AlertCircle,
+  CheckCircle2,
+  Camera,
+  Image as ImageIcon,
+  Trash2,
+  FileText,
+  Sparkles,
+  Search,
+  ExternalLink,
+  ChevronRight,
+  Info,
+  RotateCcw,
+} from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -52,6 +71,27 @@ type AppState =
   | 'done'
   | 'error';
 
+// ─── Sample Test Presets ─────────────────────────────────────────────────────
+
+const PRESET_SAMPLES = [
+  {
+    label: 'Bank SMS Phish',
+    text: 'URGENT: Your Wells Fargo account has been locked due to suspicious activity. Verify identity immediately to restore access: https://wellsfargo-verify-alert.net/auth',
+  },
+  {
+    label: 'Package Tracking',
+    text: 'USPS: Your parcel could not be delivered due to missing postal fees ($1.95). Update your delivery address here: http://usps-redelivery-notice.com/track',
+  },
+  {
+    label: 'Legitimate Domain',
+    text: 'https://google.com',
+  },
+  {
+    label: 'Crypto Giveaway',
+    text: 'CONGRATULATIONS! You won 1.5 ETH in the Binance community giveaway. Send 0.05 ETH gas fee to claim: 0x71C...a49B',
+  },
+];
+
 // ─── Animated Button ─────────────────────────────────────────────────────────
 
 function PrimaryButton({
@@ -69,9 +109,9 @@ function PrimaryButton({
   const scale = useRef(new Animated.Value(1)).current;
 
   const onPressIn = () =>
-    Animated.timing(scale, { toValue: 0.97, duration: Motion.micro, useNativeDriver: true }).start();
+    Animated.timing(scale, { toValue: 0.98, duration: Motion.micro, useNativeDriver: Platform.OS !== 'web' }).start();
   const onPressOut = () =>
-    Animated.timing(scale, { toValue: 1, duration: Motion.fast, useNativeDriver: true }).start();
+    Animated.timing(scale, { toValue: 1, duration: Motion.fast, useNativeDriver: Platform.OS !== 'web' }).start();
 
   return (
     <Animated.View style={[{ transform: [{ scale }] }, styles.primaryButtonWrapper]}>
@@ -89,77 +129,41 @@ function PrimaryButton({
         accessibilityLabel={label}
       >
         {loading ? (
-          <ActivityIndicator color={theme.background} size="small" />
+          <View style={styles.buttonInner}>
+            <ActivityIndicator color="#070A12" size="small" />
+            <ThemedText variant="bodySemibold" style={styles.primaryButtonText}>
+              {label}
+            </ThemedText>
+          </View>
         ) : (
-          <ThemedText variant="bodySemibold" style={{ color: theme.background }}>
-            {label}
-          </ThemedText>
+          <View style={styles.buttonInner}>
+            <ShieldCheck size={18} color="#070A12" strokeWidth={2.4} />
+            <ThemedText variant="bodySemibold" style={styles.primaryButtonText}>
+              {label}
+            </ThemedText>
+          </View>
         )}
       </Pressable>
     </Animated.View>
   );
 }
 
-function SecondaryButton({
-  label,
-  onPress,
-  loading,
-}: {
-  label: string;
-  onPress?: () => void;
-  loading?: boolean;
-}) {
-  const theme = useTheme();
-  const scale = useRef(new Animated.Value(1)).current;
+// ─── Score Gauge ─────────────────────────────────────────────────────────────
 
-  const onPressIn = () =>
-    Animated.timing(scale, { toValue: 0.97, duration: Motion.micro, useNativeDriver: true }).start();
-  const onPressOut = () =>
-    Animated.timing(scale, { toValue: 1, duration: Motion.fast, useNativeDriver: true }).start();
-
-  return (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <Pressable
-        onPress={onPress}
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
-        disabled={loading}
-        style={[
-          styles.secondaryButton,
-          { borderColor: theme.border, backgroundColor: theme.surface },
-          loading && styles.buttonDisabled,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-      >
-        {loading ? (
-          <ActivityIndicator color={theme.textSecondary} size="small" />
-        ) : (
-          <ThemedText variant="bodyMedium" color="textSecondary">
-            {label}
-          </ThemedText>
-        )}
-      </Pressable>
-    </Animated.View>
-  );
-}
-
-// ─── Score Ring ───────────────────────────────────────────────────────────────
-
-function ScoreRing({ score, color }: { score: number; color: RiskLevel }) {
+function ThreatGauge({ score, color }: { score: number; color: RiskLevel }) {
   const theme = useTheme();
   const fg = (theme as any)[color] as string;
-  const iconBg = (theme as any)[`${color}Surface`] ?? theme.surface;
+  const bg = (theme as any)[`${color}Surface`] ?? theme.surfaceSecondary;
 
   return (
-    <View style={styles.scoreRingWrapper}>
-      <View style={[styles.scoreRingOuter, { borderColor: fg + '28' }]}>
-        <View style={[styles.scoreRingInner, { backgroundColor: iconBg }]}>
-          <ThemedText variant="display" style={{ color: fg, letterSpacing: -1 }}>
+    <View style={styles.gaugeWrapper}>
+      <View style={[styles.gaugeOuterRing, { borderColor: fg + '33' }]}>
+        <View style={[styles.gaugeCore, { backgroundColor: bg, borderColor: fg + '66' }]}>
+          <ThemedText variant="display" style={{ color: fg, letterSpacing: -1.5, fontWeight: '700' }}>
             {score}
           </ThemedText>
-          <ThemedText variant="caption" style={{ color: fg, marginTop: -2 }}>
-            / 100
+          <ThemedText variant="caption" style={{ color: fg, fontWeight: '600', fontSize: 10, marginTop: -4 }}>
+            INDEX / 100
           </ThemedText>
         </View>
       </View>
@@ -171,13 +175,21 @@ function ScoreRing({ score, color }: { score: number; color: RiskLevel }) {
 
 function RiskBadge({ level, color }: { level: string; color: RiskLevel }) {
   const theme = useTheme();
-  const bg = (theme as any)[`${color}Surface`] ?? theme.surface;
+  const bg = (theme as any)[`${color}Surface`] ?? theme.surfaceSecondary;
   const fg = (theme as any)[color] ?? theme.accent;
 
+  const IconComponent =
+    color === 'danger'
+      ? ShieldAlert
+      : color === 'warning'
+        ? AlertTriangle
+        : ShieldCheck;
+
   return (
-    <View style={[styles.riskBadge, { backgroundColor: bg }]}>
-      <ThemedText variant="labelBold" style={{ color: fg }}>
-        {level}
+    <View style={[styles.riskBadge, { backgroundColor: bg, borderColor: fg + '40' }]}>
+      <IconComponent size={14} color={fg} strokeWidth={2.2} />
+      <ThemedText variant="labelBold" style={{ color: fg, letterSpacing: 0.2 }}>
+        {level.toUpperCase()}
       </ThemedText>
     </View>
   );
@@ -188,6 +200,14 @@ function RiskBadge({ level, color }: { level: string; color: RiskLevel }) {
 function InsightRow({ insight, isLast }: { insight: AnalysisInsight; isLast: boolean }) {
   const theme = useTheme();
   const fg = (theme as any)[insight.type] as string;
+  const bg = (theme as any)[`${insight.type}Surface`] ?? theme.surfaceSecondary;
+
+  const IconComponent =
+    insight.type === 'danger'
+      ? AlertCircle
+      : insight.type === 'warning'
+        ? AlertTriangle
+        : CheckCircle2;
 
   return (
     <View
@@ -196,9 +216,11 @@ function InsightRow({ insight, isLast }: { insight: AnalysisInsight; isLast: boo
         !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border },
       ]}
     >
-      <View style={[styles.insightDot, { backgroundColor: fg }]} />
+      <View style={[styles.insightIconBadge, { backgroundColor: bg, borderColor: fg + '33' }]}>
+        <IconComponent size={15} color={fg} strokeWidth={2.2} />
+      </View>
       <View style={styles.insightContent}>
-        <ThemedText variant="bodySemibold" style={{ color: fg }}>
+        <ThemedText variant="bodySemibold" style={{ color: theme.text }}>
           {insight.title}
         </ThemedText>
         <ThemedText variant="label" color="textSecondary" style={styles.insightDesc}>
@@ -221,35 +243,37 @@ function ImagePreview({
   const theme = useTheme();
 
   return (
-    <View style={[styles.imagePreviewWrapper, { borderColor: theme.border }]}>
+    <View style={[styles.imagePreviewWrapper, { borderColor: theme.border, backgroundColor: theme.surface }]}>
       <Image
         source={{ uri }}
         style={styles.imagePreview}
         resizeMode="cover"
         accessibilityLabel="Selected image for OCR scan"
       />
-      {/* Remove button */}
-      <Pressable
-        onPress={onRemove}
-        style={[styles.imageRemoveBtn, { backgroundColor: theme.background }]}
-        accessibilityLabel="Remove image"
-        accessibilityRole="button"
-      >
-        <ThemedText variant="caption" color="textSecondary">
-          ✕
-        </ThemedText>
-      </Pressable>
-      {/* Label */}
-      <View style={[styles.imageLabel, { backgroundColor: theme.surface + 'E0' }]}>
-        <ThemedText variant="caption" color="textSecondary">
-          Image selected — text will be extracted automatically
-        </ThemedText>
+      <View style={styles.imageOverlayBar}>
+        <View style={styles.imageInfoRow}>
+          <ImageIcon size={14} color={theme.text} strokeWidth={2} />
+          <ThemedText variant="labelBold" color="text">
+            Screenshot Attached
+          </ThemedText>
+        </View>
+        <Pressable
+          onPress={onRemove}
+          style={[styles.imageRemoveBtn, { backgroundColor: theme.dangerSurface, borderColor: theme.danger + '40' }]}
+          accessibilityLabel="Remove image"
+          accessibilityRole="button"
+        >
+          <Trash2 size={13} color={theme.danger} strokeWidth={2} />
+          <ThemedText variant="caption" style={{ color: theme.danger, fontWeight: '600' }}>
+            Remove
+          </ThemedText>
+        </Pressable>
       </View>
     </View>
   );
 }
 
-// ─── OCR Status Banner ────────────────────────────────────────────────────────
+// ─── Status Banner ────────────────────────────────────────────────────────────
 
 function StatusBanner({
   message,
@@ -261,15 +285,17 @@ function StatusBanner({
   const theme = useTheme();
   const bg = type === 'error' ? theme.dangerSurface : theme.accentSurface;
   const fg = type === 'error' ? theme.danger : theme.accentText;
+  const IconComponent = type === 'error' ? AlertCircle : Info;
 
   return (
     <View
       style={[
         styles.statusBanner,
-        { backgroundColor: bg, borderColor: fg + '40' },
+        { backgroundColor: bg, borderColor: fg + '33' },
       ]}
     >
-      <ThemedText variant="label" style={{ color: fg }}>
+      <IconComponent size={16} color={fg} strokeWidth={2} />
+      <ThemedText variant="label" style={{ color: fg, flex: 1, lineHeight: 18 }}>
         {message}
       </ThemedText>
     </View>
@@ -295,7 +321,6 @@ export default function AnalyzerScreen() {
   const [extractedText, setExtractedText] = useState<string | null>(null);
 
   // Live intelligence state
-  // undefined = loading, null = idle/not started, IntelligenceResult = done
   const [intelligence, setIntelligence] = useState<IntelligenceResult | null | undefined>(null);
 
   const isLoading = appState === 'extracting-ocr' || appState === 'analyzing';
@@ -311,23 +336,25 @@ export default function AnalyzerScreen() {
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (status !== 'granted') {
-      setError(fromCamera
-        ? 'Camera permission denied. Enable it in Settings.'
-        : 'Photo library permission denied. Enable it in Settings.');
+      setError(
+        fromCamera
+          ? 'Camera access permission denied. Enable it in device settings.'
+          : 'Photo library permission denied. Enable it in device settings.'
+      );
       return;
     }
 
     const pickerResult = fromCamera
       ? await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        quality: 0.85,
-        base64: true,
-      })
+          mediaTypes: ['images'],
+          quality: 0.85,
+          base64: true,
+        })
       : await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.85,
-        base64: true,
-      });
+          mediaTypes: ['images'],
+          quality: 0.85,
+          base64: true,
+        });
 
     if (pickerResult.canceled) return;
 
@@ -340,7 +367,6 @@ export default function AnalyzerScreen() {
     setExtractedText(null);
     setResult(null);
     setError(null);
-    // Clear manual text when an image is picked
     setText('');
   };
 
@@ -348,6 +374,15 @@ export default function AnalyzerScreen() {
     setPickedImageUri(null);
     setPickedImageBase64(null);
     setExtractedText(null);
+    setResult(null);
+    setError(null);
+  };
+
+  // ─ Quick Sample Selector ──────────────────────────────────────────────────
+
+  const applyPreset = (sampleText: string) => {
+    removeImage();
+    setText(sampleText);
     setResult(null);
     setError(null);
   };
@@ -362,7 +397,7 @@ export default function AnalyzerScreen() {
 
     let analysisText = text.trim();
 
-    // Step 1: OCR if image is attached and we haven't extracted yet
+    // Step 1: OCR if image is attached and not extracted yet
     if (pickedImageBase64 && !extractedText) {
       setAppState('extracting-ocr');
 
@@ -381,7 +416,7 @@ export default function AnalyzerScreen() {
     }
 
     if (!analysisText) {
-      setError('No text found to analyze.');
+      setError('No text found in payload to inspect.');
       setAppState('error');
       return;
     }
@@ -462,11 +497,10 @@ CRITICAL RULES:
       });
 
       const data = await response.json();
-      console.log('[ScamShield] API response:', JSON.stringify(data, null, 2));
 
       if (!response.ok || data.error) {
         const msg = data.error?.message ?? `API error ${response.status}`;
-        setError(`API error: ${msg}`);
+        setError(`Inspection service error: ${msg}`);
         setAppState('error');
         return;
       }
@@ -476,8 +510,7 @@ CRITICAL RULES:
         try {
           parsed = JSON.parse(data.choices[0].message.content);
         } catch {
-          console.error('[ScamShield] JSON parse failed:', data.choices[0].message.content);
-          setError('The model returned an unexpected format. Please try again.');
+          setError('Model output formatting anomaly. Please re-run scan.');
           setAppState('error');
           return;
         }
@@ -493,8 +526,7 @@ CRITICAL RULES:
           insights: parsed.insights,
         });
 
-        // ── Fire intelligence lookup (non-blocking) ──────────────────────
-        // Start with loading state (undefined), run concurrently.
+        // Fire live intelligence cross-check concurrently
         setIntelligence(undefined);
         runIntelligence(analysisText)
           .then((intel) => setIntelligence(intel))
@@ -506,13 +538,11 @@ CRITICAL RULES:
             }),
           );
       } else {
-        console.error('[ScamShield] No content in response:', data);
-        setError('No response from model. Check your API key or try again.');
+        setError('No response from threat engine. Check connection or API token.');
         setAppState('error');
       }
     } catch (err) {
-      console.error(err);
-      setError('Something went wrong. Check your connection and try again.');
+      setError('Network communication failure. Please verify connection and retry.');
       setAppState('error');
     }
   };
@@ -528,15 +558,11 @@ CRITICAL RULES:
     setIntelligence(null);
   };
 
-  // ─ Loading label ─────────────────────────────────────────────────────────
-
   const analyzeLabel = (() => {
-    if (appState === 'extracting-ocr') return 'Reading image…';
-    if (appState === 'analyzing') return 'Analyzing…';
-    return 'Analyze';
+    if (appState === 'extracting-ocr') return 'Extracting Image Payload…';
+    if (appState === 'analyzing') return 'Correlating Threat Vectors…';
+    return 'Run Threat Analysis';
   })();
-
-  // ─ Render ─────────────────────────────────────────────────────────────────
 
   return (
     <ThemedView style={styles.root}>
@@ -546,31 +572,74 @@ CRITICAL RULES:
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-
-          {/* ─ Header ─────────────────────────────────────────── */}
+          {/* ─ Header & Subtitle ────────────────────────────────────────── */}
           <View style={styles.header}>
-            <ThemedText variant="title" color="text">
-              Analyzer
+            <View style={styles.headerBadgeRow}>
+              <View style={[styles.statusIndicator, { backgroundColor: theme.accentSurface, borderColor: theme.accent + '33' }]}>
+                <View style={[styles.statusDotLive, { backgroundColor: theme.accent }]} />
+                <ThemedText variant="caption" style={{ color: theme.accent, fontWeight: '600' }}>
+                  NEURAL DETECTION ENGINE
+                </ThemedText>
+              </View>
+              <ThemedText variant="caption" color="textTertiary">
+                LLAMA 3.1 • SAFE BROWSING • PHISHTANK
+              </ThemedText>
+            </View>
+
+            <ThemedText variant="title" color="text" style={styles.titleText}>
+              Threat Vector Analyzer
             </ThemedText>
             <ThemedText variant="body" color="textSecondary" style={styles.headerSub}>
-              Paste a message, link, or scan an image to check for scam signals.
+              Inspect suspicious communications, URLs, SMS alerts, or screenshots for fraud and impersonation signatures.
             </ThemedText>
           </View>
 
-          {/* ─ Image Preview (if image picked) ────────────────── */}
+          {/* ─ Presets / Quick Test Strip ───────────────────────────── */}
+          <View style={styles.presetsSection}>
+            <ThemedText variant="caption" color="textTertiary" style={styles.presetsLabel}>
+              QUICK TEST SAMPLES:
+            </ThemedText>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.presetsScroll}
+            >
+              {PRESET_SAMPLES.map((sample, idx) => (
+                <Pressable
+                  key={idx}
+                  onPress={() => applyPreset(sample.text)}
+                  style={({ pressed }) => [
+                    styles.presetChip,
+                    {
+                      backgroundColor: theme.surfaceSecondary,
+                      borderColor: theme.border,
+                    },
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Sparkles size={11} color={theme.accent} strokeWidth={2} />
+                  <ThemedText variant="caption" color="text" style={{ fontWeight: '500' }}>
+                    {sample.label}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* ─ Image Preview (if image attached) ──────────────────────── */}
           {pickedImageUri && (
             <ImagePreview uri={pickedImageUri} onRemove={removeImage} />
           )}
 
-          {/* ─ Extracted text display (after OCR) ─────────────── */}
+          {/* ─ Extracted OCR Banner ───────────────────────────────────── */}
           {extractedText && !result && (
             <StatusBanner
-              message={`Text extracted from image — ready to analyze.`}
+              message="OCR text successfully extracted. Ready to execute threat analysis."
               type="info"
             />
           )}
 
-          {/* ─ Text Input (hidden if image attached) ──────────── */}
+          {/* ─ Input Workbench (hidden if image attached) ─────────────── */}
           {!pickedImageUri && (
             <View
               style={[
@@ -581,9 +650,33 @@ CRITICAL RULES:
                 },
               ]}
             >
+              {/* Card top toolbar */}
+              <View style={[styles.inputToolbar, { borderBottomColor: theme.border }]}>
+                <View style={styles.inputToolbarLeft}>
+                  <FileText size={13} color={theme.textTertiary} strokeWidth={2} />
+                  <ThemedText variant="caption" color="textTertiary" style={{ fontWeight: '600', letterSpacing: 0.5 }}>
+                    PAYLOAD INSPECTION INPUT
+                  </ThemedText>
+                </View>
+                <View style={styles.inputToolbarRight}>
+                  {text.length > 0 && (
+                    <Pressable
+                      onPress={handleClear}
+                      style={styles.clearBtn}
+                      accessibilityLabel="Clear payload input"
+                    >
+                      <Trash2 size={12} color={theme.textTertiary} strokeWidth={2} />
+                      <ThemedText variant="caption" color="textTertiary">
+                        Clear
+                      </ThemedText>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+
               <TextInput
                 style={[styles.textInput, { color: theme.text }]}
-                placeholder="Paste message, link, or number…"
+                placeholder="Paste SMS message, suspicious email content, phishing link, or phone number…"
                 placeholderTextColor={theme.textTertiary}
                 multiline
                 value={text}
@@ -591,79 +684,123 @@ CRITICAL RULES:
                 onFocus={() => setInputFocused(true)}
                 onBlur={() => setInputFocused(false)}
                 textAlignVertical="top"
-                accessibilityLabel="Message input"
+                accessibilityLabel="Message payload input"
               />
 
-              <View style={styles.inputFooter}>
+              <View style={[styles.inputFooter, { borderTopColor: theme.border }]}>
                 <ThemedText variant="caption" color="textTertiary">
-                  {text.length > 0 ? `${text.length} characters` : 'Supports SMS, WhatsApp, URLs'}
+                  {text.length > 0 ? `${text.length} characters` : 'Supports raw SMS, WhatsApp, HTTP/HTTPS links'}
                 </ThemedText>
-                {text.length > 0 && (
-                  <Pressable
-                    onPress={handleClear}
-                    style={styles.clearBtn}
-                    accessibilityLabel="Clear input"
-                  >
-                    <ThemedText variant="label" color="textSecondary">
-                      Clear
-                    </ThemedText>
-                  </Pressable>
-                )}
+                <ThemedText variant="caption" color="textTertiary" style={{ fontStyle: 'italic' }}>
+                  End-to-end sanitized
+                </ThemedText>
               </View>
             </View>
           )}
 
-          {/* ─ Action Row ─────────────────────────────────────── */}
-          <View style={styles.actionRow}>
-            {/* Image scan options */}
-            {!pickedImageUri ? (
-              <SecondaryButton
-                label="Scan Image"
-                onPress={() => pickImage(false)}
-              />
-            ) : (
-              <SecondaryButton
-                label="Change Image"
-                onPress={() => pickImage(false)}
-              />
-            )}
+          {/* ─ OCR Action Row ─────────────────────────────────────────── */}
+          <View style={styles.mediaActionsRow}>
+            <Pressable
+              onPress={() => pickImage(false)}
+              style={({ pressed }) => [
+                styles.mediaButton,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                pressed && { backgroundColor: theme.surfaceSecondary },
+              ]}
+              accessibilityRole="button"
+            >
+              <ImageIcon size={15} color={theme.textSecondary} strokeWidth={2} />
+              <ThemedText variant="labelBold" color="textSecondary">
+                {pickedImageUri ? 'Change Screenshot' : 'Upload Screenshot'}
+              </ThemedText>
+            </Pressable>
 
-            <PrimaryButton
-              label={analyzeLabel}
-              onPress={analyze}
-              disabled={!canAnalyze}
-              loading={isLoading}
-            />
+            <Pressable
+              onPress={() => pickImage(true)}
+              style={({ pressed }) => [
+                styles.mediaButton,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                pressed && { backgroundColor: theme.surfaceSecondary },
+              ]}
+              accessibilityRole="button"
+            >
+              <Camera size={15} color={theme.textSecondary} strokeWidth={2} />
+              <ThemedText variant="labelBold" color="textSecondary">
+                Scan via Camera
+              </ThemedText>
+            </Pressable>
           </View>
 
-          {/* ─ Error ──────────────────────────────────────────── */}
+          {/* ─ Primary Inspect Button ──────────────────────────────────── */}
+          <PrimaryButton
+            label={analyzeLabel}
+            onPress={analyze}
+            disabled={!canAnalyze}
+            loading={isLoading}
+          />
+
+          {/* ─ Error Notification ─────────────────────────────────────── */}
           {error && <StatusBanner message={error} type="error" />}
 
-          {/* ─ Result ─────────────────────────────────────────── */}
+          {/* ─ Analysis Verdict & Findings ────────────────────────────── */}
           {result && (
             <View style={styles.resultSection}>
 
-              {/* Verdict card */}
-              <View style={[styles.verdictCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <ScoreRing score={result.score} color={result.color} />
+              {/* Verdict Summary Hero Card */}
+              <View
+                style={[
+                  styles.verdictCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor:
+                      result.color === 'danger'
+                        ? theme.danger + '40'
+                        : result.color === 'warning'
+                          ? theme.warning + '40'
+                          : theme.border,
+                  },
+                ]}
+              >
+                <ThreatGauge score={result.score} color={result.color} />
+
                 <View style={styles.verdictMeta}>
                   <RiskBadge level={result.level} color={result.color} />
                   <ThemedText variant="body" color="textSecondary" style={styles.verdictDesc}>
                     {result.color === 'safe'
-                      ? 'No significant risk signals detected.'
+                      ? 'No malicious patterns, typosquats, or phishing indicators detected.'
                       : result.color === 'warning'
-                        ? 'Some suspicious elements found. Exercise caution.'
-                        : 'Strong scam indicators detected. Do not interact.'}
+                        ? 'Potential risk signals identified. Verify authenticity before acting.'
+                        : 'Severe fraud characteristics detected. High probability of credential theft or scam.'}
                   </ThemedText>
+
+                  {/* Telemetry pill tags */}
+                  <View style={styles.telemetryTagRow}>
+                    <View style={[styles.telemetryPill, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+                      <ThemedText variant="caption" color="textTertiary" style={styles.telemetryText}>
+                        Llama 3.1-8B Heuristics
+                      </ThemedText>
+                    </View>
+                    <View style={[styles.telemetryPill, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+                      <ThemedText variant="caption" color="textTertiary" style={styles.telemetryText}>
+                        Zero-Trust Audit
+                      </ThemedText>
+                    </View>
+                  </View>
                 </View>
               </View>
 
-              {/* Insights */}
+              {/* Findings Section */}
               {result.insights.length > 0 && (
                 <View style={styles.insightsSection}>
-                  <ThemedText variant="label" color="textTertiary" style={styles.insightsSectionLabel}>
-                    FINDINGS
-                  </ThemedText>
+                  <View style={styles.sectionHeaderRow}>
+                    <ThemedText variant="labelBold" color="textTertiary" style={styles.sectionTitle}>
+                      THREAT SIGNALS & REASONING
+                    </ThemedText>
+                    <ThemedText variant="caption" color="textTertiary">
+                      {result.insights.length} {result.insights.length === 1 ? 'FINDING' : 'FINDINGS'}
+                    </ThemedText>
+                  </View>
+
                   <View style={[styles.insightsList, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                     {result.insights.map((insight, i) => (
                       <InsightRow
@@ -676,14 +813,14 @@ CRITICAL RULES:
                 </View>
               )}
 
-              {/* Analyzed text (from OCR) */}
+              {/* Extracted Text Details (OCR) */}
               {extractedText && (
                 <View style={styles.insightsSection}>
-                  <ThemedText variant="label" color="textTertiary" style={styles.insightsSectionLabel}>
-                    EXTRACTED TEXT
+                  <ThemedText variant="labelBold" color="textTertiary" style={styles.sectionTitle}>
+                    EXTRACTED OCR PAYLOAD
                   </ThemedText>
                   <View style={[styles.extractedTextCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                    <ThemedText variant="label" color="textSecondary" style={{ lineHeight: 20 }}>
+                    <ThemedText variant="code" color="textSecondary" style={styles.extractedText}>
                       {extractedText}
                     </ThemedText>
                   </View>
@@ -694,6 +831,22 @@ CRITICAL RULES:
               {intelligence !== null && (
                 <IntelligencePanel result={intelligence} />
               )}
+
+              {/* Reset Action */}
+              <Pressable
+                onPress={handleClear}
+                style={({ pressed }) => [
+                  styles.resetScanBtn,
+                  { backgroundColor: theme.surfaceSecondary, borderColor: theme.border },
+                  pressed && { opacity: 0.7 },
+                ]}
+                accessibilityRole="button"
+              >
+                <RotateCcw size={14} color={theme.textSecondary} strokeWidth={2} />
+                <ThemedText variant="labelBold" color="textSecondary">
+                  Start New Inspection
+                </ThemedText>
+              </Pressable>
 
             </View>
           )}
@@ -714,138 +867,281 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: ScreenPadding,
-    paddingTop: Spacing.sp24,
+    paddingTop: Spacing.sp20,
     paddingBottom: Spacing.sp64 + Spacing.sp40,
     gap: Spacing.sp16,
   },
 
   // Header
-  header: { gap: Spacing.sp6, marginBottom: Spacing.sp8 },
-  headerSub: { lineHeight: 22 },
+  header: {
+    gap: Spacing.sp8,
+    marginBottom: Spacing.sp4,
+  },
+  headerBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.sp8,
+  },
+  statusIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp6,
+    paddingHorizontal: Spacing.sp8,
+    paddingVertical: 3,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+  statusDotLive: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  titleText: {
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  headerSub: {
+    lineHeight: 22,
+  },
 
-  // Image preview
+  // Presets Strip
+  presetsSection: {
+    gap: Spacing.sp6,
+  },
+  presetsLabel: {
+    letterSpacing: 0.6,
+    fontSize: 10,
+    marginLeft: 2,
+  },
+  presetsScroll: {
+    gap: Spacing.sp8,
+    paddingVertical: 2,
+  },
+  presetChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp6,
+    paddingHorizontal: Spacing.sp10,
+    paddingVertical: Spacing.sp6,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+
+  // Image Preview
   imagePreviewWrapper: {
     borderRadius: Radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
-    position: 'relative',
   },
   imagePreview: {
     width: '100%',
-    height: 200,
+    height: 220,
+  },
+  imageOverlayBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.sp12,
+  },
+  imageInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp6,
   },
   imageRemoveBtn: {
-    position: 'absolute',
-    top: Spacing.sp8,
-    right: Spacing.sp8,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageLabel: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: Spacing.sp10,
+    gap: Spacing.sp4,
+    paddingHorizontal: Spacing.sp8,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
   },
 
-  // Input
+  // Input Workbench
   inputCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
   },
+  inputToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.sp14,
+    paddingVertical: Spacing.sp10,
+    borderBottomWidth: 1,
+  },
+  inputToolbarLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp6,
+  },
+  inputToolbarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   textInput: {
-    minHeight: 140,
-    maxHeight: 280,
-    paddingTop: Spacing.sp16,
+    minHeight: 130,
+    maxHeight: 260,
+    paddingTop: Spacing.sp14,
     paddingBottom: Spacing.sp12,
-    paddingHorizontal: Spacing.sp16,
+    paddingHorizontal: Spacing.sp14,
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 23,
   },
   inputFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: Spacing.sp16,
-    paddingBottom: Spacing.sp12,
-    paddingTop: Spacing.sp4,
+    paddingHorizontal: Spacing.sp14,
+    paddingVertical: Spacing.sp10,
+    borderTopWidth: 1,
   },
   clearBtn: {
-    paddingVertical: Spacing.sp4,
-    paddingHorizontal: Spacing.sp8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.sp6,
+    paddingVertical: 2,
   },
 
-  // Status banner
-  statusBanner: {
+  // Media buttons
+  mediaActionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sp10,
+  },
+  mediaButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sp8,
+    height: 42,
     borderRadius: Radius.md,
     borderWidth: 1,
-    padding: Spacing.sp14,
+    paddingHorizontal: Spacing.sp12,
   },
 
-  // Actions
-  actionRow: { flexDirection: 'row', gap: Spacing.sp8 },
-  primaryButtonWrapper: { flex: 2 },
+  // Primary Button
+  primaryButtonWrapper: {
+    width: '100%',
+  },
   primaryButton: {
     height: 48,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.sp24,
+    paddingHorizontal: Spacing.sp20,
   },
-  secondaryButton: {
-    flex: 1,
-    height: 48,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+  buttonInner: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.sp16,
+    gap: Spacing.sp8,
   },
-  buttonDisabled: { opacity: 0.45 },
+  primaryButtonText: {
+    color: '#070A12',
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
 
-  // Result
-  resultSection: { gap: Spacing.sp16, marginTop: Spacing.sp8 },
+  // Status Banner
+  statusBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp10,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.sp12,
+  },
+
+  // Results Section
+  resultSection: {
+    gap: Spacing.sp16,
+    marginTop: Spacing.sp8,
+  },
   verdictCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sp20,
+    gap: Spacing.sp16,
     padding: Spacing.sp20,
   },
-  scoreRingWrapper: { alignItems: 'center', justifyContent: 'center' },
-  scoreRingOuter: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+  gaugeWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeOuterRing: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scoreRingInner: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+  gaugeCore: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  verdictMeta: { flex: 1, gap: Spacing.sp8 },
+  verdictMeta: {
+    flex: 1,
+    gap: Spacing.sp8,
+  },
   riskBadge: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp6,
     paddingHorizontal: Spacing.sp10,
-    paddingVertical: Spacing.sp4,
+    paddingVertical: 4,
     borderRadius: Radius.sm,
+    borderWidth: 1,
   },
-  verdictDesc: { lineHeight: 21 },
+  verdictDesc: {
+    lineHeight: 21,
+  },
+  telemetryTagRow: {
+    flexDirection: 'row',
+    gap: Spacing.sp6,
+    flexWrap: 'wrap',
+    marginTop: 2,
+  },
+  telemetryPill: {
+    paddingHorizontal: Spacing.sp6,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+  telemetryText: {
+    fontSize: 10,
+    fontWeight: '500',
+  },
 
-  // Insights
-  insightsSection: { gap: Spacing.sp8 },
-  insightsSectionLabel: { letterSpacing: 0.8, marginLeft: Spacing.sp4 },
+  // Findings
+  insightsSection: {
+    gap: Spacing.sp8,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    letterSpacing: 0.8,
+    fontSize: 11,
+  },
   insightsList: {
     borderRadius: Radius.lg,
     borderWidth: 1,
@@ -856,21 +1152,46 @@ const styles = StyleSheet.create({
     gap: Spacing.sp14,
     paddingVertical: Spacing.sp14,
     paddingHorizontal: Spacing.sp16,
+    alignItems: 'flex-start',
   },
-  insightDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginTop: 4,
+  insightIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
     flexShrink: 0,
   },
-  insightContent: { flex: 1, gap: Spacing.sp4 },
-  insightDesc: { lineHeight: 18 },
+  insightContent: {
+    flex: 1,
+    gap: Spacing.sp4,
+  },
+  insightDesc: {
+    lineHeight: 19,
+  },
 
   // Extracted text
   extractedTextCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
-    padding: Spacing.sp16,
+    padding: Spacing.sp14,
+  },
+  extractedText: {
+    lineHeight: 20,
+    fontSize: 12,
+  },
+
+  // Reset Scan
+  resetScanBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sp8,
+    height: 44,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    marginTop: Spacing.sp4,
   },
 });

@@ -49,74 +49,86 @@ const Amber = {
 export const Colors = {
   light: {
     // Backgrounds
-    background:         Slate[100],
+    background:         '#F8FAFC',
     surface:            '#FFFFFF',
-    surfaceSecondary:   Slate[200],
+    surfaceSecondary:   '#F1F5F9',
     surfaceElevated:    '#FFFFFF',
 
     // Text
-    text:               Slate[900],
-    textSecondary:      Slate[500],
-    textTertiary:       Slate[400],
+    text:               '#0F172A',
+    textSecondary:      '#475569',
+    textTertiary:       '#94A3B8',
     textInverse:        '#FFFFFF',
 
     // Borders
-    border:             Slate[200],
-    borderSubtle:       Slate[100],
+    border:             '#E2E8F0',
+    borderSubtle:       '#F1F5F9',
 
-    // Accent
-    accent:             Teal[600],
-    accentSurface:      '#CCFBF1', // teal-100
-    accentText:         Teal[600],
+    // Accent (Cyber Teal/Emerald)
+    accent:             '#059669',
+    accentSurface:      'rgba(5, 150, 105, 0.08)',
+    accentText:         '#047857',
 
     // Semantic states
-    danger:             Rose[500],
-    dangerSurface:      '#FFE4E6', // rose-100
-    warning:            Amber[500],
-    warningSurface:     '#FEF3C7', // amber-100
-    safe:               Teal[600],
-    safeSurface:        '#CCFBF1', // teal-100
+    danger:             '#E11D48',
+    dangerSurface:      'rgba(225, 29, 72, 0.08)',
+    dangerText:         '#BE123C',
+    warning:            '#D97706',
+    warningSurface:     'rgba(217, 119, 6, 0.08)',
+    warningText:        '#B45309',
+    safe:               '#059669',
+    safeSurface:        'rgba(5, 150, 105, 0.08)',
+    safeText:           '#047857',
+    info:               '#0284C7',
+    infoSurface:        'rgba(2, 132, 199, 0.08)',
+    infoText:           '#0369A1',
 
     // Legacy compat keys (used in ThemedView type prop)
     backgroundElement:  '#FFFFFF',
-    backgroundSelected: Slate[200],
-    primary:            Teal[600],
+    backgroundSelected: '#F1F5F9',
+    primary:            '#059669',
   },
 
   dark: {
-    // Backgrounds — intentional hierarchy with subtle elevation
-    background:         Slate[950],    // #090E1A — deepest
-    surface:            Slate[900],    // #0F172A — card level
-    surfaceSecondary:   Slate[800],    // #1E293B — raised
-    surfaceElevated:    Slate[700],    // #334155 — highest elevation
+    // Backgrounds — intentional hierarchy with surgical elevation
+    background:         '#070A12',    // Deep obsidian
+    surface:            '#0F1626',    // Card layer
+    surfaceSecondary:   '#162137',    // Input / raised
+    surfaceElevated:    '#1E2C48',    // Highlight / modal
 
-    // Text — cool whites, never pure #FFF
-    text:               Slate[50],     // #F8FAFC
-    textSecondary:      Slate[400],    // #94A3B8
-    textTertiary:       Slate[600],    // #475569
-    textInverse:        Slate[950],
+    // Text — crisp, legible, zero harsh eye-strain
+    text:               '#F8FAFC',
+    textSecondary:      '#94A3B8',
+    textTertiary:       '#64748B',
+    textInverse:        '#070A12',
 
-    // Borders — very subtle
-    border:             Slate[700],    // #334155
-    borderSubtle:       '#131B2E',     // barely visible
+    // Borders — ultra subtle 1px precision
+    border:             '#1E293B',
+    borderSubtle:       '#131C2E',
 
-    // Accent — teal, warm and legible on dark
-    accent:             Teal[400],     // #2DD4BF
-    accentSurface:      '#0D3D38',     // very dark teal surface
-    accentText:         Teal[300],     // lighter for text on dark
+    // Accent — high-precision cyber emerald
+    accent:             '#10B981',
+    accentSurface:      'rgba(16, 185, 129, 0.12)',
+    accentText:         '#34D399',
 
-    // Semantic states — softened for dark backgrounds
-    danger:             Rose[400],     // #FB7185
-    dangerSurface:      '#3D1219',     // dark rose surface
-    warning:            Amber[400],    // #FBBF24
-    warningSurface:     '#3D2E00',     // dark amber surface
-    safe:               Teal[400],     // #2DD4BF
-    safeSurface:        '#0D3D38',     // dark teal surface
+    // Semantic states — refined luminance for dark surfaces
+    danger:             '#F43F5E',
+    dangerSurface:      'rgba(244, 63, 94, 0.12)',
+    dangerText:         '#FB7185',
+    warning:            '#F59E0B',
+    warningSurface:     'rgba(245, 158, 11, 0.12)',
+    warningText:        '#FBBF24',
+    safe:               '#10B981',
+    safeSurface:        'rgba(16, 185, 129, 0.12)',
+    safeText:           '#34D399',
+    info:               '#0EA5E9',
+    infoSurface:        'rgba(14, 165, 233, 0.12)',
+    infoText:           '#38BDF8',
 
     // Legacy compat keys
-    backgroundElement:  Slate[800],
-    backgroundSelected: Slate[700],
-    primary:            Teal[400],
+    backgroundElement:  '#162137',
+    backgroundSelected: '#1E2C48',
+    primary:            '#10B981',
   },
 } as const;
 
@@ -241,6 +253,6 @@ export const Fonts = Platform.select({
 
 // ─── Layout ──────────────────────────────────────────────────────────────────
 
-export const MaxContentWidth = 680;
+export const MaxContentWidth = 720;
 export const ScreenPadding   = Spacing.sp20;
 export const BottomTabInset  = Platform.select({ ios: 50, android: 80 }) ?? 0;

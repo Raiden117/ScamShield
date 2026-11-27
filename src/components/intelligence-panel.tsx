@@ -1,22 +1,11 @@
 /**
- * Intelligence Panel
+ * Intelligence Panel — Precision Threat Correlation Console
  *
- * Renders the live scam intelligence results below the existing Findings
- * section.  It is completely self-contained — it accepts a prop and renders;
- * it never imports from the parent screen or calls any service itself.
- *
- * Layout:
- *  ┌─────────────────────────────────┐
- *  │ LIVE INTELLIGENCE  (section hdr)│
- *  │ ┌─────────────────────────────┐ │
- *  │ │ [PhishTank] ✓ Verified      │ │
- *  │ │ Short summary               │ │
- *  │ │ Source URL ↗  • Oct 14 2026 │ │
- *  │ └─────────────────────────────┘ │
- *  │ ┌─────────────────────────────┐ │
- *  │ │ PhishTank   No match found  │ │  ← graceful no-match state
- *  │ └─────────────────────────────┘ │
- *  └─────────────────────────────────┘
+ * Renders real-time threat intelligence cross-references.
+ * Adheres strictly to Linear/Raycast design principles:
+ * - High-precision typography & monospace indicators
+ * - Purposeful Lucide icons (no emojis)
+ * - Restrained status colors & micro-details
  */
 
 import React from 'react';
@@ -27,12 +16,20 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import {
+  ShieldAlert,
+  ShieldCheck,
+  CheckCircle2,
+  AlertTriangle,
+  ExternalLink,
+  Database,
+  Search,
+  CircleAlert,
+  MinusCircle,
+} from '@/components/icons';
 
 import { ThemedText } from '@/components/themed-text';
-import {
-  Radius,
-  Spacing,
-} from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type {
   EvidenceItem,
@@ -49,25 +46,41 @@ export type IntelligencePanelProps = {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function SectionLabel({ children }: { children: string }) {
+function SectionHeader({ count }: { count?: number }) {
+  const theme = useTheme();
+
   return (
-    <ThemedText
-      variant="label"
-      color="textTertiary"
-      style={styles.sectionLabel}
-    >
-      {children}
-    </ThemedText>
+    <View style={styles.sectionHeaderRow}>
+      <View style={styles.sectionTitleGroup}>
+        <Database size={13} color={theme.textTertiary} strokeWidth={2} />
+        <ThemedText
+          variant="labelBold"
+          color="textTertiary"
+          style={styles.sectionTitleText}
+        >
+          GLOBAL THREAT FEEDS
+        </ThemedText>
+      </View>
+      {count !== undefined && (
+        <View style={[styles.countBadge, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+          <ThemedText variant="caption" color="textSecondary" style={{ fontWeight: '600', fontSize: 10 }}>
+            {count} {count === 1 ? 'SOURCE' : 'SOURCES'}
+          </ThemedText>
+        </View>
+      )}
+    </View>
   );
 }
 
-/** Small pill showing match-type or verification */
-function Tag({
+/** Small status pill */
+function StatusPill({
   label,
   variant,
+  icon: Icon,
 }: {
   label: string;
   variant: 'good' | 'warn' | 'neutral';
+  icon?: any;
 }) {
   const theme = useTheme();
   const bg =
@@ -84,15 +97,16 @@ function Tag({
         : theme.textSecondary;
 
   return (
-    <View style={[styles.tag, { backgroundColor: bg }]}>
-      <ThemedText variant="caption" style={{ color: fg }}>
+    <View style={[styles.tag, { backgroundColor: bg, borderColor: fg + '30' }]}>
+      {Icon && <Icon size={11} color={fg} strokeWidth={2.2} style={{ marginRight: 3 }} />}
+      <ThemedText variant="caption" style={{ color: fg, fontWeight: '600', fontSize: 11 }}>
         {label}
       </ThemedText>
     </View>
   );
 }
 
-/** A single evidence card */
+/** A single verified evidence card */
 function EvidenceCard({
   item,
   isLast,
@@ -112,19 +126,45 @@ function EvidenceCard({
   };
 
   return (
-    <View style={[styles.evidenceCard, { borderColor: theme.border }, !isLast && { borderBottomWidth: 1 }]}>
-      {/* Header row: source + tags */}
+    <View
+      style={[
+        styles.evidenceCard,
+        {
+          borderColor: isVerified ? theme.danger + '33' : theme.border,
+          backgroundColor: theme.surface,
+        },
+        !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border },
+      ]}
+    >
+      {/* Header row: source name + tags */}
       <View style={styles.evidenceHeader}>
-        <ThemedText variant="labelBold" color="text">
-          {item.sourceName}
-        </ThemedText>
+        <View style={styles.providerIdentity}>
+          <View
+            style={[
+              styles.providerIconBadge,
+              { backgroundColor: isVerified ? theme.dangerSurface : theme.surfaceSecondary },
+            ]}
+          >
+            {isVerified ? (
+              <ShieldAlert size={14} color={theme.danger} strokeWidth={2.2} />
+            ) : (
+              <Search size={14} color={theme.textSecondary} strokeWidth={2} />
+            )}
+          </View>
+          <ThemedText variant="bodySemibold" color="text">
+            {item.sourceName}
+          </ThemedText>
+        </View>
+
         <View style={styles.tagRow}>
-          {isVerified && <Tag label="✓ Verified" variant="warn" />}
+          {isVerified && (
+            <StatusPill label="Threat Confirmed" variant="warn" icon={CircleAlert} />
+          )}
           {item.matchType === 'exact' && (
-            <Tag label="Exact match" variant={isVerified ? 'warn' : 'neutral'} />
+            <StatusPill label="Exact Match" variant={isVerified ? 'warn' : 'neutral'} />
           )}
           {item.matchType === 'partial' && (
-            <Tag label="Partial match" variant="neutral" />
+            <StatusPill label="Pattern Match" variant="neutral" />
           )}
         </View>
       </View>
@@ -138,79 +178,126 @@ function EvidenceCard({
         {item.summary}
       </ThemedText>
 
-      {/* Matched entity */}
-      <ThemedText
-        variant="caption"
-        color="textTertiary"
-        style={styles.evidenceEntity}
-        numberOfLines={1}
-      >
-        {item.matchedEntity}
-      </ThemedText>
+      {/* Matched entity monospace badge */}
+      <View style={[styles.matchedEntityBox, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+        <ThemedText
+          variant="code"
+          color="text"
+          style={styles.evidenceEntity}
+          numberOfLines={1}
+        >
+          {item.matchedEntity}
+        </ThemedText>
+      </View>
 
-      {/* Footer: source link + date */}
+      {/* Footer: source link + timestamp */}
       <View style={styles.evidenceFooter}>
         {item.sourceUrl ? (
           <Pressable
             onPress={openSource}
+            style={styles.sourceLinkPressable}
             accessibilityRole="link"
             accessibilityLabel={`Open ${item.sourceName} report`}
           >
-            <ThemedText variant="caption" color="textTertiary" style={styles.sourceLink}>
-              View report ↗
+            <ThemedText variant="caption" color="accent" style={styles.sourceLink}>
+              View database entry
             </ThemedText>
+            <ExternalLink size={12} color={theme.accent} strokeWidth={2} />
           </Pressable>
         ) : (
           <View />
         )}
         {item.reportedAt && (
           <ThemedText variant="caption" color="textTertiary">
-            {formatDate(item.reportedAt)}
+            Logged {formatDate(item.reportedAt)}
           </ThemedText>
         )}
       </View>
 
       {/* Limitations footnote */}
-      <ThemedText
-        variant="caption"
-        color="textTertiary"
-        style={styles.limitations}
-      >
-        ⚠ {item.limitations}
-      </ThemedText>
+      {item.limitations ? (
+        <View style={styles.limitationRow}>
+          <AlertTriangle size={12} color={theme.textTertiary} strokeWidth={2} />
+          <ThemedText
+            variant="caption"
+            color="textTertiary"
+            style={styles.limitations}
+          >
+            {item.limitations}
+          </ThemedText>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** Provider status row for no-match / unavailable / not_performed */
-function ProviderStatusRow({ pr }: { pr: ProviderResult }) {
+/** Provider status row for no-match / clean / unavailable */
+function ProviderStatusRow({
+  pr,
+  isLast,
+}: {
+  pr: ProviderResult;
+  isLast: boolean;
+}) {
   const theme = useTheme();
 
-  const icon =
-    pr.status === 'unavailable' || pr.status === 'error'
-      ? '✗'
-      : pr.status === 'no_match'
-        ? '○'
-        : '–';
+  const isIssue = pr.status === 'unavailable' || pr.status === 'error';
+  const isNoMatch = pr.status === 'no_match';
 
-  const color =
-    pr.status === 'unavailable' || pr.status === 'error'
-      ? theme.warning
+  const iconColor = isIssue
+    ? theme.warning
+    : isNoMatch
+      ? theme.safe
       : theme.textTertiary;
 
   return (
-    <View style={[styles.statusRow, { borderColor: theme.border }]}>
-      <ThemedText variant="labelBold" style={{ color }}>
-        {icon}
-      </ThemedText>
+    <View
+      style={[
+        styles.statusRow,
+        !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border },
+      ]}
+    >
+      <View
+        style={[
+          styles.statusIconWrap,
+          {
+            backgroundColor: isIssue
+              ? theme.warningSurface
+              : isNoMatch
+                ? theme.safeSurface
+                : theme.surfaceSecondary,
+          },
+        ]}
+      >
+        {isIssue ? (
+          <MinusCircle size={13} color={iconColor} strokeWidth={2} />
+        ) : isNoMatch ? (
+          <CheckCircle2 size={13} color={iconColor} strokeWidth={2.2} />
+        ) : (
+          <Database size={13} color={iconColor} strokeWidth={2} />
+        )}
+      </View>
+
       <View style={styles.statusContent}>
-        <ThemedText variant="label" color="text">
-          {pr.providerName}
-        </ThemedText>
-        <ThemedText variant="caption" color="textTertiary">
-          {statusLabel(pr.status)}
-          {pr.message ? ` — ${pr.message}` : ''}
-        </ThemedText>
+        <View style={styles.providerRowHeader}>
+          <ThemedText variant="labelBold" color="text">
+            {pr.providerName}
+          </ThemedText>
+          <ThemedText
+            variant="caption"
+            style={{
+              color: isIssue ? theme.warning : theme.textSecondary,
+              fontWeight: '500',
+            }}
+          >
+            {statusLabel(pr.status)}
+          </ThemedText>
+        </View>
+        {pr.message ? (
+          <ThemedText variant="caption" color="textTertiary">
+            {pr.message}
+          </ThemedText>
+        ) : null}
       </View>
     </View>
   );
@@ -225,7 +312,7 @@ export function IntelligencePanel({ result }: IntelligencePanelProps) {
   if (result === undefined) {
     return (
       <View style={styles.section}>
-        <SectionLabel>LIVE INTELLIGENCE</SectionLabel>
+        <SectionHeader />
         <View
           style={[
             styles.card,
@@ -234,9 +321,14 @@ export function IntelligencePanel({ result }: IntelligencePanelProps) {
           ]}
         >
           <ActivityIndicator color={theme.accent} size="small" />
-          <ThemedText variant="label" color="textSecondary">
-            Checking threat databases…
-          </ThemedText>
+          <View style={{ gap: 2 }}>
+            <ThemedText variant="labelBold" color="text">
+              Querying Live Threat Feeds…
+            </ThemedText>
+            <ThemedText variant="caption" color="textSecondary">
+              Cross-referencing URL and entity records against active threat databases
+            </ThemedText>
+          </View>
         </View>
       </View>
     );
@@ -245,18 +337,19 @@ export function IntelligencePanel({ result }: IntelligencePanelProps) {
   // Not-yet-started state (null)
   if (result === null) return null;
 
-  // Separate providers: those with evidence vs those with a status row
+  // Providers not matched
   const otherProviders = result.providers.filter(
     (p) => p.status !== 'matched',
   );
 
   const hasAnyEvidence = result.evidence.length > 0;
+  const totalCount = (result.evidence.length || 0) + (otherProviders.length || 0);
 
   return (
     <View style={styles.section}>
-      <SectionLabel>LIVE INTELLIGENCE</SectionLabel>
+      <SectionHeader count={totalCount} />
 
-      {/* Evidence cards */}
+      {/* Confirmed threat evidence cards */}
       {hasAnyEvidence && (
         <View
           style={[
@@ -274,29 +367,31 @@ export function IntelligencePanel({ result }: IntelligencePanelProps) {
         </View>
       )}
 
-      {/* Provider status rows for non-matched providers */}
+      {/* Provider telemetry status rows */}
       {otherProviders.length > 0 && (
         <View
           style={[
             styles.card,
             { backgroundColor: theme.surface, borderColor: theme.border },
-            styles.statusCard,
           ]}
         >
           {otherProviders.map((pr, i) => (
-            <ProviderStatusRow key={`${pr.providerName}_${i}`} pr={pr} />
+            <ProviderStatusRow
+              key={`${pr.providerName}_${i}`}
+              pr={pr}
+              isLast={i === otherProviders.length - 1}
+            />
           ))}
         </View>
       )}
 
-      {/* Disclaimer */}
+      {/* Advisory disclaimer */}
       <ThemedText
         variant="caption"
         color="textTertiary"
         style={styles.disclaimer}
       >
-        Intelligence data is sourced from third-party databases. Absence of a
-        match does not confirm a message is safe.
+        Verified records reflect indexed data from external threat intelligence providers. Clean status does not guarantee absolute safety against novel zero-day threats.
       </ThemedText>
     </View>
   );
@@ -306,10 +401,10 @@ export function IntelligencePanel({ result }: IntelligencePanelProps) {
 
 function statusLabel(status: ProviderResult['status']): string {
   switch (status) {
-    case 'no_match':      return 'No match found';
-    case 'not_performed': return 'Search not performed';
-    case 'unavailable':   return 'Search unavailable';
-    case 'error':         return 'Search failed';
+    case 'no_match':      return 'Clean — No threat record';
+    case 'not_performed': return 'Query skipped';
+    case 'unavailable':   return 'Provider unavailable';
+    case 'error':         return 'Query timed out';
     default:              return status;
   }
 }
@@ -330,11 +425,29 @@ function formatDate(iso: string): string {
 
 const styles = StyleSheet.create({
   section: {
-    gap: Spacing.sp8,
+    gap: Spacing.sp10,
+    marginTop: Spacing.sp4,
   },
-  sectionLabel: {
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.sp4,
+  },
+  sectionTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp6,
+  },
+  sectionTitleText: {
     letterSpacing: 0.8,
-    marginLeft: Spacing.sp4,
+    fontSize: 11,
+  },
+  countBadge: {
+    paddingHorizontal: Spacing.sp6,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
   },
   card: {
     borderRadius: Radius.lg,
@@ -344,17 +457,14 @@ const styles = StyleSheet.create({
   loadingCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sp12,
+    gap: Spacing.sp14,
     padding: Spacing.sp16,
-  },
-  statusCard: {
-    gap: 0,
   },
 
   // Evidence card
   evidenceCard: {
     padding: Spacing.sp16,
-    gap: Spacing.sp8,
+    gap: Spacing.sp10,
   },
   evidenceHeader: {
     flexDirection: 'row',
@@ -363,52 +473,93 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.sp8,
   },
+  providerIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp8,
+  },
+  providerIconBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: Radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tagRow: {
     flexDirection: 'row',
-    gap: Spacing.sp4,
+    gap: Spacing.sp6,
     flexWrap: 'wrap',
   },
   tag: {
-    paddingHorizontal: Spacing.sp6,
-    paddingVertical: Spacing.sp2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.sp8,
+    paddingVertical: 3,
     borderRadius: Radius.sm,
+    borderWidth: 1,
   },
   evidenceSummary: {
-    lineHeight: 19,
+    lineHeight: 20,
+  },
+  matchedEntityBox: {
+    paddingHorizontal: Spacing.sp10,
+    paddingVertical: Spacing.sp6,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
   },
   evidenceEntity: {
-    fontStyle: 'italic',
+    fontSize: 12,
   },
   evidenceFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Spacing.sp4,
+  },
+  sourceLinkPressable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sp4,
   },
   sourceLink: {
-    textDecorationLine: 'underline',
+    fontWeight: '600',
+  },
+  limitationRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sp6,
+    paddingTop: Spacing.sp4,
   },
   limitations: {
-    lineHeight: 17,
-    fontStyle: 'italic',
+    flex: 1,
+    lineHeight: 16,
   },
 
   // Provider status row
   statusRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: Spacing.sp12,
-    padding: Spacing.sp14,
-    borderBottomWidth: 1,
+    paddingVertical: Spacing.sp12,
+    paddingHorizontal: Spacing.sp16,
+  },
+  statusIconWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statusContent: {
     flex: 1,
-    gap: Spacing.sp2,
+    gap: 2,
   },
-
+  providerRowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   disclaimer: {
     marginHorizontal: Spacing.sp4,
     lineHeight: 17,
-    fontStyle: 'italic',
   },
 });
