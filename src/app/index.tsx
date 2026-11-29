@@ -35,6 +35,7 @@ import { ThemedView } from '@/components/themed-view';
 import { IntelligencePanel } from '@/components/intelligence-panel';
 import { extractTextFromImage } from '@/services/ocr';
 import { runIntelligence } from '@/services/intelligence';
+import { detectTyposquats } from '@/services/typosquat-detector';
 import type { IntelligenceResult } from '@/services/intelligence/types';
 import {
   Fonts,
@@ -782,7 +783,7 @@ Moderate Risk (score 26-60, color "warning"):
 High Risk (score 61-99, color "danger"):
 - Messages demanding immediate action AND requesting personal info, credentials, or payment
 - Impersonation of banks, government bodies, or known brands with suspicious links
-- Typosquatted domains (instagramm.com, g00gle.com, amaz0n.com, paypa1.com)
+- Typosquatted or homoglyph domains, even when submitted alone: letter doubling (instagramm.com), digit/symbol substitution (g00gle.com, amaz0n.com, paypa1.com), visual digraph spoofs (rnicrosoft.com mimicking microsoft.com via "rn"->"m", arnazon.com, vvalmart.com), or Punycode/Unicode lookalikes (xn--)
 - Malformed URLs (missing //, random subdomains on well-known brands)
 - Prize, lottery, inheritance scams or fake job offers asking for upfront payment
 - Threats of account suspension or legal action to force action
@@ -818,6 +819,36 @@ CRITICAL RULES:
           setError('Model output formatting anomaly. Please re-run scan.');
           setAppState('error');
           return;
+        }
+
+        // Deterministic homoglyph & typosquatting enforcement (prevents LLM token-blindness bypasses like rnicrosoft.com)
+        const typosquat = detectTyposquats(analysisText);
+        if (typosquat.findings.length > 0) {
+          const deterministicInsights: AnalysisInsight[] = typosquat.findings.map((f) => ({
+            title: f.title,
+            desc: f.desc,
+            type: 'danger',
+          }));
+          const nonSafeLlmInsights = Array.isArray(parsed.insights)
+            ? parsed.insights.filter((insight) => insight.type !== 'safe')
+            : [];
+          const mergedScore = Math.max(parsed.score ?? 0, typosquat.highestScore);
+          parsed = {
+            score: mergedScore,
+            level:
+              mergedScore >= 61
+                ? 'High Risk'
+                : mergedScore >= 26
+                  ? 'Moderate Risk'
+                  : 'Safe',
+            color:
+              mergedScore >= 61
+                ? 'danger'
+                : mergedScore >= 26
+                  ? 'warning'
+                  : 'safe',
+            insights: [...deterministicInsights, ...nonSafeLlmInsights],
+          };
         }
 
         setResult(parsed);

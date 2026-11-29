@@ -12,8 +12,9 @@
    - [3.1 Multimodal Input & 3-Tier OCR Cascade](#31-multimodal-input--3-tier-ocr-cascade)
    - [3.2 Neural Semantic & Heuristic Classifier](#32-neural-semantic--heuristic-classifier)
    - [3.3 Deterministic Entity Extraction](#33-deterministic-entity-extraction)
-   - [3.4 Modular Threat Intelligence Orchestrator](#34-modular-threat-intelligence-orchestrator)
-   - [3.5 Evidence Deduplication & Explainable Multi-Signal Ranking](#35-evidence-deduplication--explainable-multi-signal-ranking)
+   - [3.4 Deterministic Homoglyph & Brand-Typosquatting Guard](#34-deterministic-homoglyph--brand-typosquatting-guard)
+   - [3.5 Modular Threat Intelligence Orchestrator](#35-modular-threat-intelligence-orchestrator)
+   - [3.6 Evidence Deduplication & Explainable Multi-Signal Ranking](#36-evidence-deduplication--explainable-multi-signal-ranking)
 4. [Threat Intelligence Providers](#threat-intelligence-providers)
 5. [Local Audit Ledger & Persistence](#local-audit-ledger--persistence)
 6. [Cross-Platform UI & Design System](#cross-platform-ui--design-system)
@@ -68,8 +69,10 @@ ScamShieldAI addresses this through four core engineering principles:
                  └──────────┬──────────┘
                             ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│  Track A2: Neural Threat Classifier (src/app/index.tsx)                     │
-│  Model: meta-llama/llama-3.1-8b-instruct via OpenRouter (JSON object mode)  │
+│  Track A2: Neural Classifier + Deterministic Homoglyph Guard (index.tsx)    │
+│  1. Model: meta-llama/llama-3.1-8b-instruct via OpenRouter (JSON mode)      │
+│  2. Guard: detectTyposquats(text) (src/services/typosquat-detector.ts)      │
+│     Enforces floor score & findings on digraph/leet/IDN/brand lookalikes    │
 │  Output: { score: 0–99, level, color, insights: [{ title, desc, type }] }   │
 └───────────────┬─────────────────────────────────────┬───────────────────────┘
                 │                                     │
@@ -91,10 +94,10 @@ The analyzer screen (`src/app/index.tsx`) enforces an explicit five-state lifecy
 
 | State | Description | UI / Button Label |
 |---|---|---|
-| `idle` | Ready for text input, preset selection, or image attachment | `Run Threat Analysis` |
-| `extracting-ocr` | Vision-LLM cascade extracting text from base64 image | `Extracting Image Payload…` |
-| `analyzing` | Submitting payload to Llama 3.1 8B via OpenRouter | `Correlating Threat Vectors…` |
-| `done` | Verdict rendered, history saved, intelligence panel populated/loading | `Run Threat Analysis` / `Start New Inspection` |
+| `idle` | Ready for text input, preset selection, or image attachment | `Analyze Message` |
+| `extracting-ocr` | Vision-LLM cascade extracting text from base64 image | `Extracting Image Text…` |
+| `analyzing` | Submitting payload to Llama 3.1 8B + deterministic homoglyph check | `Analyzing Message…` |
+| `done` | Verdict rendered, history saved, intelligence panel populated/loading | `Analyze Message` / `Start New Inspection` |
 | `error` | Permission denial, missing key, OCR failure, parse anomaly, or network error | Inline `StatusBanner` (`type="error"`) |
 
 ---
@@ -134,7 +137,7 @@ Implemented in `src/app/index.tsx` (`analyze()`):
 - **Prompt-Engineered Scoring Rubric**:
   - **Safe (`0–25`, `color: "safe"`)**: Globally recognized legitimate domains submitted in isolation without suspicious context (e.g., `google.com`, `instagram.com`, `facebook.com`, `youtube.com`, `x.com`, `amazon.com`, `apple.com`, `microsoft.com`, `linkedin.com`, `whatsapp.com`, `netflix.com`, `spotify.com`, `github.com`), normal conversational messages, or OTP/verification messages free of pressure or credential solicitation. An isolated well-known domain is explicitly calibrated to score `5–15`.
   - **Moderate Risk (`26–60`, `color: "warning"`)**: Mild urgency without explicit fraud, unfamiliar domains or URL shorteners (`bit.ly`, `tinyurl`) lacking additional red flags, or mildly unusual requests.
-  - **High Risk (`61–99`, `color: "danger"`)**: Demands for immediate action paired with credential, PII, or payment requests; impersonation of banks, government agencies, or known brands with suspicious links; typosquatted domains (`instagramm.com`, `g00gle.com`, `amaz0n.com`, `paypa1.com`); malformed URLs (missing `//`, spurious brand subdomains); advance-fee prize/lottery/fake-job scams; and coercion via account suspension or legal threats.
+  - **High Risk (`61–99`, `color: "danger"`)**: Demands for immediate action paired with credential, PII, or payment requests; impersonation of banks, government agencies, or known brands with suspicious links; typosquatted or visual homoglyph domains (`instagramm.com`, `g00gle.com`, `amaz0n.com`, `paypa1.com`, `rnicrosoft.com`, `arnazon.com`, `vvalmart.com`, `xn--` Punycode); malformed URLs (missing `//`, spurious brand subdomains); advance-fee prize/lottery/fake-job scams; and coercion via account suspension or legal threats.
   - **Protocol Nuance**: Plain `http://` (instead of `https://`) on a known brand is flagged as a genuine warning signal without automatically maxing the score in isolation.
 
 - **Built-in Benchmark Presets (`PRESET_SAMPLES`)**: Four pre-configured payloads allow rapid, reproducible testing directly from the UI:
@@ -157,7 +160,22 @@ Implemented in `src/services/entity-extractor.ts` (`extractEntities(text)`), con
 
 > Note: Currently, `runIntelligence()` passes `entities.urls` to URL-based providers; `domains`, `phones`, and `emails` are already extracted and typed in `ExtractedEntities` to support future phone/domain/WHOIS adapters without changing the extractor interface.
 
-### 3.4 Modular Threat Intelligence Orchestrator
+### 3.4 Deterministic Homoglyph & Brand-Typosquatting Guard
+
+Implemented in `src/services/typosquat-detector.ts` (`detectTyposquats(text)`) and enforced in `src/app/index.tsx`:
+
+Subword LLM tokenizers are inherently vulnerable to **visual spoofing** on isolated domains—for example, `rnicrosoft.com` splits into text tokens (`rn`, `icrosoft`, `.com`) rather than rendered glyphs, causing small 8B models to confuse it with `microsoft.com` or treat it as an unremarkable bare domain when no phishing lure text surrounds it. Furthermore, `runIntelligence()` only checks `http(s)://` URLs against live feeds, leaving bare homoglyph domains unchecked.
+
+To close this gap deterministically with zero latency overhead, `detectTyposquats(text)` runs synchronously across `extractEntities(text).domains` plus raw mixed-script/Punycode host candidates and evaluates four rules against a curated `PROTECTED_BRANDS` and `TRUSTED_DOMAINS` registry (skipping exact legitimate domains and valid subdomains such as `login.microsoft.com`):
+
+1. **IDN Punycode & Mixed-Script Unicode Homoglyphs (`minScore: 88`)**: Flags labels prefixed with `xn--` or containing non-ASCII characters mixed with ASCII/dots (e.g., Cyrillic `о` `U+043E` in `micrоsoft.com`), normalizing Cyrillic and Greek confusable codepoints back to ASCII skeletons.
+2. **Visual Digraph & Character-Substitution Skeletons (`minScore: 88`)**: Normalizes visual digraphs (`rn → m`, `vv → w`, `cl → d`) and leet substitutions (`0 → o`, `1/l → i`, `3 → e`, `4 → a`, `5 → s`, `7 → t`, `8 → b`, `@ → a`, `$ → s`) to detect exact brand lookalikes such as `rnicrosoft.com` (`microsoft.com`), `arnazon.com` (`amazon.com`), `paypa1.com` (`paypal.com`), and `g00gle.com` (`google.com`), plus unverified brand TLD mismatches (`minScore: 78`).
+3. **Edit-Distance Typosquatting (`minScore: 84`)**: Computes Levenshtein distance against protected brands (`length ≥ 6`, allowing `1` edit or `2` length-bounded first-character-matched edits for `length ≥ 9`) to catch character omissions/duplications such as `instagramm.com` and `microsft.com`.
+4. **Deceptive Subdomains & Hyphenated Lure Domains (`minScore: 80`)**: Flags untrusted domains embedding protected brands alongside security-lure tokens (`verify`, `login`, `alert`, `billing`, `redelivery`, etc., such as `wellsfargo-verify-alert.net`) or as deceptive subdomains (`paypal.com.verify-user.net`).
+
+When any finding is detected, `AnalyzerScreen` merges it directly with the Llama 3.1 8B JSON output—enforcing `score = Math.max(parsed.score, highestScore)`, upgrading `level`/`color` (`High Risk` / `danger` at `≥ 61`), prepending the deterministic finding explanations, and filtering out contradictory LLM `safe` insights before saving to history.
+
+### 3.5 Modular Threat Intelligence Orchestrator
 
 Implemented in `src/services/intelligence/index.ts` and `src/services/intelligence/types.ts`:
 
@@ -170,7 +188,7 @@ Implemented in `src/services/intelligence/index.ts` and `src/services/intelligen
   - `unavailable` — Timeout, HTTP error, CORS block, or network failure
   - `error` — Unexpected parsing/runtime error (e.g., malformed JSON)
 
-### 3.5 Evidence Deduplication & Explainable Multi-Signal Ranking
+### 3.6 Evidence Deduplication & Explainable Multi-Signal Ranking
 
 Implemented in `src/services/intelligence/index.ts`:
 
@@ -225,22 +243,23 @@ Implemented in `src/hooks/use-history.ts` and `src/app/explore.tsx`:
 - **Storage Mechanism**: Persists an array of `HistoryItem` objects (`{ id, date, text, score, level, color, insights }`) in device-local `@react-native-async-storage/async-storage` under the `@scamshield_history` key.
 - **Lifecycle Sync**: Reloads automatically whenever the History tab gains focus via Expo Router's `useFocusEffect`.
 - **Audit Console (`HistoryScreen`)**:
-  - **Telemetry Summary Grid**: Live counts for `TOTAL SCANS`, `THREATS` (`danger`), `SUSPICIOUS` (`warning`), and `SAFE` (`safe`).
-  - **Search & Filter**: Case-insensitive substring filtering across both payload text and risk level, combined with filter chips (`All Scans`, `Threats Only`, `Suspicious`, `Clean`).
-  - **Record Management**: Individual entry deletion (`removeHistoryItem`) and full ledger purge (`clearHistory`), plus an empty-state call-to-action routing back to `/`.
+  - **Telemetry Overview & Threat Distribution**: Live counts derived strictly from local `history` (`Total Analyzed`, `High Risk`, `Moderate Risk`, `Safe`) paired with a proportional horizontal `ThreatDistributionCard` bar and high-risk percentage.
+  - **Search & Segmented Filter**: Case-insensitive substring filtering across payload text and risk level, combined with a unified segmented filter bar (`All`, `High Risk`, `Moderate`, `Safe`).
+  - **Expandable Record Inspection**: Each `HistoryCard` displays a color-coded severity stripe, tabular monospace score (`score/100`), timestamp, expandable `item.insights` findings (`Details` / `Hide details`), individual deletion (`removeHistoryItem`), and full ledger purge (`clearHistory`), plus an empty-state call-to-action routing back to `/`.
 
 ---
 
 ## Cross-Platform UI & Design System
 
-- **Dark-First Design Token System (`src/constants/theme.ts`, `src/global.css`)**:
-  - `src/app/_layout.tsx` and `src/hooks/use-theme.ts` resolve `useColorScheme() === 'light' ? 'light' : 'dark'`, defaulting to the dark obsidian palette (`#070A12` background, `#0F1626` card surface, `#162137` secondary surface, `#1E2C48` elevated surface, `#10B981` cyber emerald accent, `#F43F5E` danger, `#F59E0B` warning, `#0EA5E9` info) with full light-mode parity.
-  - Web global CSS (`src/global.css`) loads `Inter` and `JetBrains Mono` from Google Fonts.
-- **Platform-Adaptive Navigation**:
+- **Dark-First Cybersecurity Design Tokens (`src/constants/theme.ts`, `src/global.css`)**:
+  - `src/app/_layout.tsx` and `src/hooks/use-theme.ts` resolve `useColorScheme() === 'light' ? 'light' : 'dark'`, defaulting to the restrained charcoal dark palette (`#0B0D10` background, `#11151A` surface, `#171C23` secondary surface, `#1E242D` elevated surface, `#252C35` borders, `#F1F3F5` / `#929BA8` text, `#648CFF` electric blue accent, `#36B985` safe, `#E6A94D` warning, `#E45D65` danger) with cohesive light-mode tokens.
+  - Web global CSS (`src/global.css`) loads `Inter` and `JetBrains Mono` from Google Fonts and defines keyboard `:focus-visible` outlines.
+- **Platform-Adaptive Navigation & Responsive Workbench**:
   - **iOS & Android (`src/components/app-tabs.tsx`)**: Uses `expo-router/unstable-native-tabs` (`NativeTabs`) with `Analyzer` (`index`) and `History` (`explore`) tabs.
-  - **Web (`src/components/app-tabs.web.tsx`)**: Custom responsive top navigation bar built on `expo-router/ui` (`Tabs`, `TabList`, `TabTrigger`, `TabSlot`) featuring brand header, tab switcher, and engine status indicator.
-- **Custom Vector Iconography (`src/components/icons.tsx`)**: 22 lightweight inline SVG components built with `react-native-svg` for consistent rendering across native and web without external icon font bundles.
-- **Animated Splash & Micro-Interactions (`src/components/animated-icon.tsx`, `src/app/index.tsx`)**: `react-native-reanimated` keyframe splash overlay coordinated with `expo-splash-screen` and `react-native-worklets`, plus animated press feedback (`PrimaryButton` scale transform).
+  - **Web (`src/components/app-tabs.web.tsx`)**: Responsive SaaS shell built on `expo-router/ui` (`Tabs`, `TabList`, `TabTrigger`, `TabSlot`) featuring a `236px` left sidebar (`Scan Message`, `Overview & History`, `DETECTION PIPELINE` status indicators) at `width ≥ 768px` and a compact header + horizontal tab bar below `768px`.
+  - **Two-Column Analyzer (`src/app/index.tsx`)**: Adapts between a side-by-side desktop analysis workbench (`contentWidth ≥ 860px`) and a single-column mobile flow, with `VerdictScorecard` (tabular monospace risk index + horizontal meter bar), stage-aware loading progress, and `IntelligencePanel`.
+- **Custom Vector Iconography (`src/components/icons.tsx`)**: 30 lightweight inline SVG components built with `react-native-svg` for consistent rendering across native and web without external icon font bundles.
+- **Animated Splash & Micro-Interactions (`src/components/animated-icon.tsx`, `src/app/index.tsx`)**: `react-native-reanimated` keyframe splash overlay coordinated with `expo-splash-screen` and `react-native-worklets`, plus subtle press feedback and 200ms result fade/slide transitions.
 
 ---
 
@@ -287,7 +306,10 @@ ScamShieldAI/
     │   └── use-theme.ts                      # Resolved theme token selector
     └── services/
         ├── entity-extractor.ts               # Regex extraction & normalization (URLs, domains, phones, emails)
+        ├── typosquat-detector.ts             # Deterministic homoglyph, Punycode & brand-typosquatting guard
         ├── ocr.ts                            # 3-tier Vision-LLM OCR fallback service via OpenRouter
+        ├── __tests__/
+        │   └── typosquat-detector.test.ts    # 7 unit tests (digraphs, leet, IDN/Cyrillic, edit distance, benign)
         └── intelligence/
             ├── index.ts                      # Provider registry, concurrent orchestrator, dedup & rankScore
             ├── types.ts                      # Shared EvidenceItem, ProviderResult & IntelligenceProvider types
@@ -359,15 +381,16 @@ npx eas-cli@latest build --profile preview --platform android
 
 ## Verification & Testing
 
-### Unit Tests (`24 / 24` passing)
+### Unit Tests (`31 / 31` passing across 2 suites)
 
 ```bash
 npm test
 ```
 
-Executed via `jest` (`jest-expo` preset) against `src/services/intelligence/__tests__/intelligence.test.ts` with mocked `global.fetch` and injected OpenPhish feed cache (`_setFeedCacheForTesting`):
+Executed via `jest` (`jest-expo` preset) with mocked `global.fetch` and injected OpenPhish feed cache (`_setFeedCacheForTesting`):
 
-- **Entity Extractor (`6 tests`)**: HTTPS URL extraction, multi-URL deduplication, email extraction, international phone normalization, clean OTP handling, verbatim `originalText` preservation.
+- **Typosquat & Homoglyph Guard (`7 tests`, `src/services/__tests__/typosquat-detector.test.ts`)**: Digraph visual spoofs (`rnicrosoft.com`, `arnazon.com`), 1337 substitutions (`paypa1.com`, `g00gle.com`), Punycode `xn--` and Cyrillic confusable domains, Levenshtein typosquats (`instagramm.com`, `microsft.com`), deceptive brand-lure/subdomain impersonation, and zero-false-positive checks across legitimate domains and conversational texts.
+- **Entity Extractor (`6 tests`, `src/services/intelligence/__tests__/intelligence.test.ts`)**: HTTPS URL extraction, multi-URL deduplication, email extraction, international phone normalization, clean OTP handling, verbatim `originalText` preservation.
 - **OpenPhish Provider (`6 tests`)**: Exact match (`0.90`), domain-level partial match (`0.65`), `no_match`, network failure → `unavailable`, timeout (`AbortError`) → `unavailable`, non-throwing contract.
 - **Google Safe Browsing Provider (`7 tests`)**: Single threat match (`0.92`), empty matches → `no_match`, multi-threat expansion (`MALWARE` + `SOCIAL_ENGINEERING`), HTTP 400 invalid key → `unavailable`, timeout → `unavailable`, malformed JSON → `error`, non-throwing contract.
 - **Orchestrator (`5 tests`)**: `not_performed` when no URLs exist (zero fetch calls), matched evidence propagation, duplicate-URL deduplication, graceful handling of provider unavailability, ISO-8601 `completedAt` timestamp.
@@ -448,9 +471,9 @@ For academic evaluation and journal reporting, the following architectural bound
    - OpenPhish's public GitHub mirror feed refreshes every ~12 hours (indexing 300 active URLs / 280 hosts in our snapshot), does not include per-URL publication timestamps (`reportedAt: null`), and leaves a detection window for ephemeral zero-hour phishing links.
    - Google Safe Browsing relies on blocklist indexing and cache durations; absence of a match does not prove benignity.
 3. **Entity-to-Provider Coverage Gap**: `entity-extractor.ts` already extracts `domains`, `phones`, and `emails` alongside `urls`, whereas active providers (`OpenPhishProvider`, `GoogleSafeBrowsingProvider`) inspect `urls` only. Adding phone-reputation, domain-age/WHOIS, or email-reputation adapters is straightforward via the `IntelligenceProvider` interface.
-4. **Evaluation Scope & OCR Benchmarking**: The benchmark above (`scripts/benchmark.mjs`, `N = 40`) empirically evaluates the text/URL dual-path pipeline with OpenPhish active and Google Safe Browsing unconfigured (`UNSET`); evaluating OCR Character/Word Error Rate across an annotated adversarial screenshot corpus and benchmarking larger multi-hundred-sample datasets with Google Safe Browsing enabled remain important next steps.
+4. **Evaluation Scope & OCR Benchmarking**: The benchmark above (`scripts/benchmark.mjs`, `N = 40`) empirically evaluates the baseline text/URL dual-path pipeline with OpenPhish active and Google Safe Browsing unconfigured (`UNSET`) prior to integrating the deterministic homoglyph guard (`typosquat-detector.ts`); evaluating OCR Character/Word Error Rate across an annotated adversarial screenshot corpus and benchmarking larger multi-hundred-sample datasets with Google Safe Browsing and homoglyph-spoofed inputs enabled remain important next steps.
 5. **Privacy Boundary**: Local scan history (`@scamshield_history`) never leaves the device, whereas analyzed message text, base64 images (when OCR is used), and extracted URLs are transmitted directly to OpenRouter and configured threat-intelligence APIs.
-6. **UI Telemetry Label vs. Active Registry**: The analyzer header subtitle references `LLAMA 3.1 • SAFE BROWSING • PHISHTANK`, while `buildProviders()` in `src/services/intelligence/index.ts` actively invokes OpenPhish and optional Google Safe Browsing (with `PhishTankProvider` implemented as a native-only reference adapter).
+6. **Sidebar Pipeline Label vs. Active Registry**: The web sidebar footer summarizes the configured pipeline modules (`Llama 3.1-8B`, `Vision OCR`, `OpenPhish + PhishTank`), while `buildProviders()` in `src/services/intelligence/index.ts` actively invokes OpenPhish and optional Google Safe Browsing (with `PhishTankProvider` implemented as a native-only reference adapter).
 
 ---
 
