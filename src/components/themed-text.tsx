@@ -4,17 +4,17 @@ import { Fonts, Typography, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type TextVariant =
-  | 'display'    // 34px semibold — used very sparingly
-  | 'title'      // 28px semibold — screen titles
-  | 'heading'    // 24px semibold — section headings
-  | 'subheading' // 20px medium
-  | 'body'       // 15px regular — default
-  | 'bodyMedium' // 15px medium
-  | 'bodySemibold'// 15px semibold
-  | 'label'      // 13px medium — labels, captions
-  | 'labelBold'  // 13px semibold
-  | 'caption'    // 11px regular — metadata
-  | 'code';      // monospace 13px
+  | 'display'      // 28px semibold — used very sparingly
+  | 'title'        // 22px semibold — screen titles
+  | 'heading'      // 18px semibold — section headings
+  | 'subheading'   // 15px medium
+  | 'body'         // 14px regular — default
+  | 'bodyMedium'   // 14px medium
+  | 'bodySemibold' // 14px semibold
+  | 'label'        // 13px medium — labels, captions
+  | 'labelBold'    // 13px semibold
+  | 'caption'      // 11px regular — metadata
+  | 'code';        // monospace 12px
 
 export type ThemedTextProps = TextProps & {
   variant?: TextVariant;
@@ -70,65 +70,77 @@ function legacyTypeToVariant(type?: string): TextVariant {
   }
 }
 
+const sansFont = Fonts?.sans ? { fontFamily: Fonts.sans } : {};
+
 const variantStyles = StyleSheet.create({
   display: {
-    fontSize:   Typography['3xl'],  // 34
-    fontWeight: Typography.semibold,
-    lineHeight: 34 * Typography.snug,
+    ...sansFont,
+    fontSize:      28,
+    fontWeight:    Typography.semibold,
+    lineHeight:    34,
     letterSpacing: -0.5,
   },
   title: {
-    fontSize:   Typography['2xl'],  // 28
-    fontWeight: Typography.semibold,
-    lineHeight: 28 * Typography.snug,
-    letterSpacing: -0.3,
+    ...sansFont,
+    fontSize:      22,
+    fontWeight:    Typography.semibold,
+    lineHeight:    28,
+    letterSpacing: -0.35,
   },
   heading: {
-    fontSize:   Typography.xl,      // 24
-    fontWeight: Typography.semibold,
-    lineHeight: 24 * Typography.snug,
+    ...sansFont,
+    fontSize:      18,
+    fontWeight:    Typography.semibold,
+    lineHeight:    24,
     letterSpacing: -0.2,
   },
   subheading: {
-    fontSize:   Typography.lg,      // 20
-    fontWeight: Typography.medium,
-    lineHeight: 20 * Typography.snug,
+    ...sansFont,
+    fontSize:      15,
+    fontWeight:    Typography.medium,
+    lineHeight:    21,
     letterSpacing: -0.1,
   },
   body: {
-    fontSize:   Typography.base,    // 15
-    fontWeight: Typography.regular,
-    lineHeight: 15 * Typography.normal,
+    ...sansFont,
+    fontSize:      14,
+    fontWeight:    Typography.regular,
+    lineHeight:    21,
   },
   bodyMedium: {
-    fontSize:   Typography.base,
-    fontWeight: Typography.medium,
-    lineHeight: 15 * Typography.normal,
+    ...sansFont,
+    fontSize:      14,
+    fontWeight:    Typography.medium,
+    lineHeight:    21,
   },
   bodySemibold: {
-    fontSize:   Typography.base,
-    fontWeight: Typography.semibold,
-    lineHeight: 15 * Typography.normal,
+    ...sansFont,
+    fontSize:      14,
+    fontWeight:    Typography.semibold,
+    lineHeight:    21,
   },
   label: {
-    fontSize:   Typography.sm,      // 13
-    fontWeight: Typography.medium,
-    lineHeight: 13 * Typography.normal,
+    ...sansFont,
+    fontSize:      13,
+    fontWeight:    Typography.medium,
+    lineHeight:    18,
   },
   labelBold: {
-    fontSize:   Typography.sm,
-    fontWeight: Typography.semibold,
-    lineHeight: 13 * Typography.normal,
+    ...sansFont,
+    fontSize:      13,
+    fontWeight:    Typography.semibold,
+    lineHeight:    18,
   },
   caption: {
-    fontSize:   Typography.xs,      // 11
-    fontWeight: Typography.regular,
-    lineHeight: 11 * Typography.relaxed,
+    ...sansFont,
+    fontSize:      11,
+    fontWeight:    Typography.regular,
+    lineHeight:    16,
   },
   code: {
     fontFamily: Fonts?.mono,
-    fontSize:   Typography.sm,
+    fontSize:   12,
     fontWeight: Platform.select({ android: Typography.bold }) ?? Typography.medium,
-    lineHeight: 13 * Typography.relaxed,
+    lineHeight: 18,
   },
 });

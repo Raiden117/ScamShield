@@ -8,16 +8,16 @@
 }
 
 body {
-  background-color: #070A11;
-  color: #F8FAFC;
+  background-color: #0B0D10;
+  color: #F1F3F5;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background-color: rgba(16, 185, 129, 0.25);
-  color: #F8FAFC;
+  background-color: rgba(100, 140, 255, 0.25);
+  color: #F1F3F5;
 }
 
 /* Minimalist scrollbars */
@@ -29,9 +29,14 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
-  border-radius: 4px;
+  background: #252C35;
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.35);
+  background: #38424F;
+}
+
+:focus-visible {
+  outline: 2px solid #648CFF;
+  outline-offset: 2px;
 }

@@ -1,134 +1,98 @@
 /**
  * ScamShield AI — Design Token System
  *
- * Dark-first. Deep slate/charcoal surfaces, cool-white text,
- * a single restrained teal/emerald accent.
- *
- * Color scale is 70–80% neutral, 15–20% surface, 5–10% accent.
+ * Dark-first cybersecurity workbench palette.
+ * Neutral charcoal surfaces, cool-white text, restrained cobalt-blue accent.
  */
 
 import '@/global.css';
 import { Platform } from 'react-native';
-
-// ─── Raw Palette (never use directly in UI) ─────────────────────────────────
-
-const Slate = {
-  50:  '#F8FAFC',
-  100: '#F1F5F9',
-  200: '#E2E8F0',
-  300: '#CBD5E1',
-  400: '#94A3B8',
-  500: '#64748B',
-  600: '#475569',
-  700: '#334155',
-  800: '#1E293B',
-  850: '#172033',
-  900: '#0F172A',
-  950: '#090E1A',
-} as const;
-
-const Teal = {
-  300: '#5EEAD4',
-  400: '#2DD4BF',
-  500: '#14B8A6',
-  600: '#0D9488',
-} as const;
-
-const Rose = {
-  400: '#FB7185',
-  500: '#F43F5E',
-} as const;
-
-const Amber = {
-  400: '#FBBF24',
-  500: '#F59E0B',
-} as const;
 
 // ─── Semantic Color Tokens ───────────────────────────────────────────────────
 
 export const Colors = {
   light: {
     // Backgrounds
-    background:         '#F8FAFC',
+    background:         '#F6F7F9',
     surface:            '#FFFFFF',
-    surfaceSecondary:   '#F1F5F9',
+    surfaceSecondary:   '#EEF1F4',
     surfaceElevated:    '#FFFFFF',
 
     // Text
-    text:               '#0F172A',
-    textSecondary:      '#475569',
-    textTertiary:       '#94A3B8',
+    text:               '#0F1419',
+    textSecondary:      '#4B5563',
+    textTertiary:       '#6B7280',
     textInverse:        '#FFFFFF',
 
     // Borders
-    border:             '#E2E8F0',
-    borderSubtle:       '#F1F5F9',
+    border:             '#DCE1E8',
+    borderSubtle:       '#ECEFF3',
 
-    // Accent (Cyber Teal/Emerald)
-    accent:             '#059669',
-    accentSurface:      'rgba(5, 150, 105, 0.08)',
-    accentText:         '#047857',
+    // Accent (Cobalt)
+    accent:             '#4A72E8',
+    accentSurface:      'rgba(74, 114, 232, 0.10)',
+    accentText:         '#3458C6',
 
     // Semantic states
-    danger:             '#E11D48',
-    dangerSurface:      'rgba(225, 29, 72, 0.08)',
-    dangerText:         '#BE123C',
-    warning:            '#D97706',
-    warningSurface:     'rgba(217, 119, 6, 0.08)',
-    warningText:        '#B45309',
-    safe:               '#059669',
-    safeSurface:        'rgba(5, 150, 105, 0.08)',
-    safeText:           '#047857',
-    info:               '#0284C7',
-    infoSurface:        'rgba(2, 132, 199, 0.08)',
-    infoText:           '#0369A1',
+    danger:             '#D1434B',
+    dangerSurface:      'rgba(209, 67, 75, 0.10)',
+    dangerText:         '#B42E36',
+    warning:            '#C88524',
+    warningSurface:     'rgba(200, 133, 36, 0.10)',
+    warningText:        '#A46A16',
+    safe:               '#259B6C',
+    safeSurface:        'rgba(37, 155, 108, 0.10)',
+    safeText:           '#1A7B54',
+    info:               '#4A72E8',
+    infoSurface:        'rgba(74, 114, 232, 0.10)',
+    infoText:           '#3458C6',
 
     // Legacy compat keys (used in ThemedView type prop)
-    backgroundElement:  '#FFFFFF',
-    backgroundSelected: '#F1F5F9',
-    primary:            '#059669',
+    backgroundElement:  '#EEF1F4',
+    backgroundSelected: '#E4E8EE',
+    primary:            '#4A72E8',
   },
 
   dark: {
     // Backgrounds — intentional hierarchy with surgical elevation
-    background:         '#070A12',    // Deep obsidian
-    surface:            '#0F1626',    // Card layer
-    surfaceSecondary:   '#162137',    // Input / raised
-    surfaceElevated:    '#1E2C48',    // Highlight / modal
+    background:         '#0B0D10',
+    surface:            '#11151A',
+    surfaceSecondary:   '#171C23',
+    surfaceElevated:    '#1E242D',
 
     // Text — crisp, legible, zero harsh eye-strain
-    text:               '#F8FAFC',
-    textSecondary:      '#94A3B8',
-    textTertiary:       '#64748B',
-    textInverse:        '#070A12',
+    text:               '#F1F3F5',
+    textSecondary:      '#929BA8',
+    textTertiary:       '#636C79',
+    textInverse:        '#0B0D10',
 
     // Borders — ultra subtle 1px precision
-    border:             '#1E293B',
-    borderSubtle:       '#131C2E',
+    border:             '#252C35',
+    borderSubtle:       '#1A2028',
 
-    // Accent — high-precision cyber emerald
-    accent:             '#10B981',
-    accentSurface:      'rgba(16, 185, 129, 0.12)',
-    accentText:         '#34D399',
+    // Accent — restrained cybersecurity cobalt
+    accent:             '#648CFF',
+    accentSurface:      'rgba(100, 140, 255, 0.12)',
+    accentText:         '#8AA8FF',
 
     // Semantic states — refined luminance for dark surfaces
-    danger:             '#F43F5E',
-    dangerSurface:      'rgba(244, 63, 94, 0.12)',
-    dangerText:         '#FB7185',
-    warning:            '#F59E0B',
-    warningSurface:     'rgba(245, 158, 11, 0.12)',
-    warningText:        '#FBBF24',
-    safe:               '#10B981',
-    safeSurface:        'rgba(16, 185, 129, 0.12)',
-    safeText:           '#34D399',
-    info:               '#0EA5E9',
-    infoSurface:        'rgba(14, 165, 233, 0.12)',
-    infoText:           '#38BDF8',
+    danger:             '#E45D65',
+    dangerSurface:      'rgba(228, 93, 101, 0.12)',
+    dangerText:         '#EF7F86',
+    warning:            '#E6A94D',
+    warningSurface:     'rgba(230, 169, 77, 0.12)',
+    warningText:        '#F0BC6E',
+    safe:               '#36B985',
+    safeSurface:        'rgba(54, 185, 133, 0.12)',
+    safeText:           '#4FD19B',
+    info:               '#648CFF',
+    infoSurface:        'rgba(100, 140, 255, 0.12)',
+    infoText:           '#8AA8FF',
 
     // Legacy compat keys
-    backgroundElement:  '#162137',
-    backgroundSelected: '#1E2C48',
-    primary:            '#10B981',
+    backgroundElement:  '#171C23',
+    backgroundSelected: '#1E242D',
+    primary:            '#648CFF',
   },
 } as const;
 
@@ -192,10 +156,10 @@ export const Spacing = {
 // ─── Radius System ───────────────────────────────────────────────────────────
 
 export const Radius = {
-  sm:  6,
-  md:  10,
-  lg:  14,
-  xl:  18,
+  sm:   4,
+  md:   8,
+  lg:   10,
+  xl:   12,
   full: 9999,
 } as const;
 
@@ -253,6 +217,6 @@ export const Fonts = Platform.select({
 
 // ─── Layout ──────────────────────────────────────────────────────────────────
 
-export const MaxContentWidth = 720;
+export const MaxContentWidth = 1040;
 export const ScreenPadding   = Spacing.sp20;
 export const BottomTabInset  = Platform.select({ ios: 50, android: 80 }) ?? 0;
